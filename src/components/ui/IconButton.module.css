@@ -1,0 +1,55 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-pencil);
+  cursor: pointer;
+  transition:
+    color var(--dur-fast),
+    background var(--dur-fast),
+    border-color var(--dur-fast),
+    opacity var(--dur-fast),
+    transform var(--dur-fast);
+}
+
+.sm {
+  width: 24px;
+  height: 24px;
+}
+
+.md {
+  width: 32px;
+  height: 32px;
+}
+
+.lg {
+  width: 44px;
+  height: 44px;
+}
+
+.ghost:hover {
+  color: var(--color-ink);
+  background: var(--color-hover);
+}
+
+.chip {
+  background: var(--color-card);
+  border: 1px solid var(--color-line);
+}
+
+.chip:hover {
+  color: var(--color-ink);
+  border-color: var(--color-line-stronger);
+}
+
+.accent {
+  background: var(--color-card);
+  border: 1px solid var(--color-accent);
+  color: var(--color-accent);
+  box-shadow: var(--shadow-pop);
+}

@@ -1,0 +1,89 @@
+/*
+ * Design tokens. Single source of truth for color, type, space, shape and motion.
+ * Colors use light-dark(), so a theme is just a color-scheme:
+ *   no data-theme      → follows the OS
+ *   data-theme="light" → always light
+ *   data-theme="dark"  → always dark
+ */
+:root {
+  color-scheme: light dark;
+
+  /* Surfaces */
+  --color-desk: light-dark(#ede8dd, #141311);
+  --color-sheet: light-dark(#fbf9f3, #1c1b18);
+  --color-dot: light-dark(rgb(35 33 29 / 0.11), rgb(236 231 220 / 0.07));
+  --color-card: light-dark(#fffefb, #25231f);
+  --color-lane: light-dark(rgb(35 33 29 / 0.028), rgb(236 231 220 / 0.025));
+  --color-hover: light-dark(rgb(35 33 29 / 0.05), rgb(236 231 220 / 0.06));
+
+  /* Lines */
+  --color-line: light-dark(#e2dccf, #36332d);
+  --color-line-strong: light-dark(#cfc7b6, #47433b);
+  --color-line-stronger: light-dark(#a39c8e, #6b665c);
+  --color-rule: light-dark(#d6cfc0, #3a3731);
+  --color-wire: light-dark(#8c8579, #7d776b);
+  --color-wire-dim: light-dark(#ddd6c8, #34312b);
+
+  /* Text */
+  --color-ink: light-dark(#23211d, #ece7dc);
+  --color-ink-soft: light-dark(#4a463f, #c9c2b4);
+  --color-pencil: light-dark(#6b665c, #a39c8e);
+  --color-muted: light-dark(#757062, #9a9386);
+  --color-on-ink: light-dark(#fbf9f3, #141311);
+
+  /* Accent (blue ink) */
+  --color-accent-base: #2f55a4;
+  --color-accent: light-dark(
+    var(--color-accent-base),
+    color-mix(in srgb, var(--color-accent-base) 55%, #ece7dc)
+  );
+
+  /* Elevation */
+  --color-shadow-soft: light-dark(rgb(35 33 29 / 0.05), rgb(0 0 0 / 0.3));
+  --color-shadow: light-dark(rgb(35 33 29 / 0.22), rgb(0 0 0 / 0.7));
+  --color-shadow-strong: light-dark(rgb(35 33 29 / 0.3), rgb(0 0 0 / 0.72));
+  --shadow-sheet: 0 1px 0 var(--color-shadow-soft), 0 18px 40px -18px var(--color-shadow);
+  --shadow-card: 0 1px 0 var(--color-shadow-soft), 0 1px 3px var(--color-shadow-soft);
+  --shadow-lift: 0 22px 40px -14px var(--color-shadow-strong), 0 3px 8px var(--color-shadow-soft);
+  --shadow-pop: 0 10px 28px -10px var(--color-shadow-strong);
+
+  /* Type */
+  --font-serif: var(--font-newsreader), Georgia, serif;
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --text-xs: 13px;
+  --text-sm: 15px;
+  --text-md: 17px;
+  --text-lg: 18px;
+  --text-display: clamp(44px, 6.4vw, 86px);
+
+  /* Space */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+  --container: 1200px;
+
+  /* Shape */
+  --radius-sm: 6px;
+  --radius-md: 7px;
+  --radius-lg: 12px;
+  --radius-pill: 999px;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --dur-fast: 140ms;
+  --dur: 260ms;
+  --dur-theme: 240ms;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}

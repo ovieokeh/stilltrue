@@ -1,0 +1,33 @@
+.minimap {
+  display: flex;
+  align-items: center;
+}
+
+.segment {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.segment i {
+  display: block;
+  width: 18px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--color-line-strong);
+  transition: background var(--dur-fast);
+}
+
+.segment:hover i {
+  background: var(--color-line-stronger);
+}
+
+.segment[aria-current='true'] i {
+  background: var(--color-ink);
+}

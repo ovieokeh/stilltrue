@@ -1,0 +1,122 @@
+.sheet {
+  width: 100%;
+  max-width: 100%;
+  max-height: 85dvh;
+  margin: auto 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 18px 18px 0 0;
+  background: var(--color-card);
+  color: var(--color-ink);
+  box-shadow: 0 -12px 40px -12px var(--color-shadow-strong);
+}
+
+.sheet[open] {
+  animation: sheet-up var(--dur) var(--ease-out);
+}
+
+.sheet::backdrop {
+  background: rgb(20 19 17 / 0.45);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-2) var(--space-4) calc(var(--space-5) + env(safe-area-inset-bottom));
+}
+
+.handle {
+  width: 36px;
+  height: 4px;
+  margin: 0 auto 14px;
+  border-radius: 2px;
+  background: var(--color-line-strong);
+}
+
+.source {
+  margin: 0 var(--space-1) var(--space-4);
+  color: var(--color-pencil);
+  font: italic 400 16px / 1.4 var(--font-serif);
+}
+
+.to {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 var(--space-1) 6px;
+  color: var(--color-ink);
+  font: 500 19px / 1.2 var(--font-serif);
+}
+
+.to svg {
+  color: var(--color-muted);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  min-height: 52px;
+  padding: var(--space-3) var(--space-1);
+  border-top: 1px solid var(--color-line);
+  font: 400 16px / 1.38 var(--font-serif);
+  cursor: pointer;
+}
+
+.row input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 1px 0 0;
+  accent-color: var(--color-ink);
+}
+
+.new {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 52px;
+  padding: 0 var(--space-1);
+  border: 0;
+  border-top: 1px solid var(--color-line);
+  background: transparent;
+  color: var(--color-muted);
+  font: italic 400 16px / 1 var(--font-serif);
+  text-align: left;
+  cursor: pointer;
+}
+
+.new span {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: 1px dashed var(--color-line-strong);
+  border-radius: 5px;
+}
+
+.done {
+  height: 50px;
+  margin-top: var(--space-4);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-ink);
+  color: var(--color-on-ink);
+  font: 500 var(--text-sm) / 1 var(--font-sans);
+  cursor: pointer;
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}

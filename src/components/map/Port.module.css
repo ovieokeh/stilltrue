@@ -1,0 +1,37 @@
+.port {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.dot {
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid var(--color-wire);
+  border-radius: var(--radius-pill);
+  background: var(--color-card);
+  transition:
+    transform var(--dur-fast),
+    border-color var(--dur-fast),
+    background var(--dur-fast);
+}
+
+.port[data-filled] .dot {
+  background: var(--color-wire);
+}
+
+.port:hover .dot,
+.port:focus-visible .dot,
+.port[data-active] .dot {
+  transform: scale(1.4);
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+}

@@ -1,0 +1,20 @@
+.title {
+  flex: 0 1 360px;
+  min-width: 0;
+  padding: 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-ink);
+  font: 400 var(--text-lg) / 1.2 var(--font-serif);
+}
+
+.title::placeholder {
+  color: var(--color-muted);
+}
+
+.title:hover,
+.title:focus {
+  background: var(--color-hover);
+  outline: none;
+}

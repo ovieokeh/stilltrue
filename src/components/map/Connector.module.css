@@ -1,0 +1,64 @@
+.connector {
+  transition: opacity var(--dur) ease;
+}
+
+.connector[data-variant='hidden'] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.connector[data-variant='stub'] .line {
+  stroke-dasharray: 3 5;
+}
+
+.line,
+.hit {
+  fill: none;
+  transition: stroke var(--dur-fast);
+}
+
+.connector[data-animated] .line,
+.connector[data-animated] .hit {
+  transition:
+    d var(--dur) var(--ease-out),
+    stroke var(--dur-fast);
+}
+
+.line {
+  stroke: var(--color-wire);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.hit {
+  stroke: transparent;
+  stroke-width: 16;
+  pointer-events: stroke;
+  cursor: pointer;
+}
+
+.connector[data-tone='lit'] .line {
+  stroke: var(--color-ink);
+  stroke-width: 2;
+}
+
+.connector[data-tone='dim'] .line {
+  stroke: var(--color-wire-dim);
+}
+
+.connector[data-tone='selected'] .line {
+  stroke: var(--color-accent);
+  stroke-width: 2;
+}
+
+.wire {
+  fill: none;
+  stroke: var(--color-accent);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 4 6;
+}
+
+.wire[data-snapped] {
+  stroke-dasharray: none;
+}

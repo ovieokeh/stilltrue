@@ -1,0 +1,52 @@
+.phone {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.sheet {
+  flex: 1;
+  padding: var(--space-4);
+  border-radius: 16px 16px 0 0;
+  box-shadow: none;
+  /* Let the page scroll vertically; horizontal swipes change lanes. */
+  touch-action: pan-y;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  animation: lane-in var(--dur) var(--ease-out);
+}
+
+.list[data-direction='-1'] {
+  animation-name: lane-in-reverse;
+}
+
+.add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 48px;
+  border: 1px dashed var(--color-line-strong);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--color-muted);
+  cursor: pointer;
+}
+
+@keyframes lane-in {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+
+@keyframes lane-in-reverse {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+}

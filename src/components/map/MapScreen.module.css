@@ -1,0 +1,35 @@
+.screen {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+.main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: var(--space-1) 36px 56px;
+}
+
+.area {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  width: 100%;
+  max-width: 1600px;
+  margin: 0 auto;
+}
+
+.sheet {
+  padding-block: var(--space-5) 28px;
+}
+
+.placeholder {
+  min-height: 480px;
+}
+
+@media (max-width: 760px) {
+  .main {
+    padding: 0;
+  }
+}

@@ -1,0 +1,10 @@
+.sheet {
+  margin: 0;
+  border-radius: var(--radius-sm);
+  background-color: var(--color-sheet);
+  background-image: radial-gradient(var(--color-dot) 1px, transparent 1.3px);
+  background-size: 20px 20px;
+  background-position: 10px 10px;
+  box-shadow: var(--shadow-sheet);
+  transition: background-color var(--dur-theme);
+}

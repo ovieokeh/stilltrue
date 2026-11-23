@@ -1,0 +1,123 @@
+'use client';
+
+import { useCallback, useLayoutEffect, useRef } from 'react';
+import { IconButton } from '@/components/ui/IconButton';
+import { CloseIcon, PlusIcon } from '@/components/ui/icons';
+import { cx } from '@/lib/cx';
+import type { MapCard } from '@/lib/map/types';
+import styles from './PhoneCard.module.css';
+
+export type PhoneCardTone = 'default' | 'lit' | 'dim';
+
+interface PhoneCardProps {
+  card: MapCard;
+  label: string;
+  placeholder: string;
+  /** Links from the previous lane. */
+  inCount: number;
+  /** Links to the next lane. */
+  outCount: number;
+  prevLabel?: string;
+  nextLabel?: string;
+  tone: PhoneCardTone;
+  registerTextarea: (id: string, element: HTMLTextAreaElement | null) => void;
+  onText: (id: string, text: string) => void;
+  onTraceBack: (id: string) => void;
+  onTraceForward: (id: string) => void;
+  onConnect: (id: string) => void;
+  onRemove: (id: string) => void;
+}
+
+/**
+ * A card in the one-lane phone view. Grows to fit its text.
+ * The chips count links to neighboring lanes; tapping one traces this card's chain there.
+ */
+export function PhoneCard({
+  card,
+  label,
+  placeholder,
+  inCount,
+  outCount,
+  prevLabel,
+  nextLabel,
+  tone,
+  registerTextarea,
+  onText,
+  onTraceBack,
+  onTraceForward,
+  onConnect,
+  onRemove,
+}: PhoneCardProps) {
+  const textarea = useRef<HTMLTextAreaElement | null>(null);
+
+  const setRef = useCallback(
+    (element: HTMLTextAreaElement | null) => {
+      textarea.current = element;
+      registerTextarea(card.id, element);
+    },
+    [card.id, registerTextarea],
+  );
+
+  // Auto-grow: reset, then size to content.
+  useLayoutEffect(() => {
+    const element = textarea.current;
+    if (!element) return;
+    element.style.height = '0px';
+    element.style.height = `${element.scrollHeight}px`;
+  }, [card.text]);
+
+  const lit = tone === 'lit';
+
+  return (
+    <article className={cx(styles.card, lit && styles.lit, tone === 'dim' && styles.dim)}>
+      <textarea
+        ref={setRef}
+        rows={1}
+        className={styles.text}
+        value={card.text}
+        placeholder={placeholder}
+        aria-label={label}
+        onChange={(event) => onText(card.id, event.target.value)}
+      />
+      <IconButton label="Remove card" variant="chip" size="sm" className={styles.remove} onClick={() => onRemove(card.id)}>
+        <CloseIcon size={11} />
+      </IconButton>
+
+      <div className={styles.footer}>
+        {inCount > 0 && prevLabel ? (
+          <button
+            type="button"
+            className={cx(styles.chip, lit && styles.hot)}
+            aria-label={`Trace back to ${inCount} linked in ${prevLabel}`}
+            onClick={() => onTraceBack(card.id)}
+          >
+            <span>← {inCount}</span>
+          </button>
+        ) : null}
+        <span className={styles.spacer} />
+        {outCount > 0 && nextLabel ? (
+          <button
+            type="button"
+            className={cx(styles.chip, lit && styles.hot)}
+            aria-label={`Trace forward to ${outCount} linked in ${nextLabel}`}
+            onClick={() => onTraceForward(card.id)}
+          >
+            <span>{outCount} →</span>
+          </button>
+        ) : null}
+        {nextLabel ? (
+          <button
+            type="button"
+            className={styles.connect}
+            aria-label={`Connect to ${nextLabel}`}
+            onClick={() => onConnect(card.id)}
+          >
+            <span>
+              <PlusIcon size={12} />
+            </span>
+          </button>
+        ) : null}
+      </div>
+    </article>
+  );
+}

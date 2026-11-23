@@ -1,0 +1,57 @@
+.preview {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.lane {
+  fill: var(--color-lane);
+}
+
+.bar {
+  fill: var(--color-rule);
+}
+
+.card {
+  fill: var(--color-card);
+  stroke: var(--color-line);
+  stroke-width: 1;
+}
+
+.cardTraced {
+  stroke: var(--color-line-stronger);
+}
+
+.line {
+  fill: var(--color-wire-dim);
+}
+
+.wire {
+  fill: none;
+  stroke: var(--color-line-stronger);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.traced {
+  stroke: var(--color-accent);
+  stroke-width: 2;
+}
+
+.draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: draw 900ms var(--ease-out) forwards;
+}
+
+@keyframes draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .draw {
+    stroke-dashoffset: 0;
+  }
+}
