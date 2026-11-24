@@ -354,6 +354,7 @@ export function TestPanel({ doc, tests, startCardId, onShowCard, onEditCard, onP
       ) : null}
       {dialog?.kind === 'checkin' && run ? (
         <CheckInDialog
+          doc={doc}
           run={run}
           assumption={textOf(run.cardId) ?? ''}
           onFinish={(input) => {

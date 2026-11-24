@@ -4,24 +4,26 @@ import { useRef, useState } from 'react';
 import { Dialog, dialogStyles as ds } from '@/components/ui/Dialog';
 import { CheckCircleIcon, EyeIcon, FlaskIcon } from '@/components/ui/icons';
 import { cx } from '@/lib/cx';
+import type { MapDoc } from '@/lib/map/types';
 import { currentRating, evidence, lastRatingAt, momentsSinceCheckIn, openTests, weekNumber } from '@/lib/test/logic';
-import type { Moment, NextStep, Outcome, TestRun } from '@/lib/test/types';
+import type { Moment, NextStep, TestRun } from '@/lib/test/types';
 import type { CheckInInput } from '@/lib/test/useTests';
 import { RatingSlider } from './RatingSlider';
-import { outcomeLine } from './RecordWizard';
+import { EMPTY_RESULT, HappenedFields, LearnedField, outcomeLine, useReflection, type ResultDraft } from './RecordWizard';
 import { MomentTag } from './TestTimeline';
-import { EvidenceList, OutcomeChoice, StepBar, useStepFocus } from './WizardParts';
+import { EvidenceList, StepBar, useStepFocus } from './WizardParts';
 import forms from './TestForms.module.css';
 import styles from './Wizard.module.css';
 
 interface CheckInDialogProps {
+  doc: MapDoc;
   run: TestRun;
   assumption: string;
   onFinish: (input: CheckInInput) => void;
   onClose: () => void;
 }
 
-type Step = 'notice' | 'test' | 'rate';
+type Step = 'notice' | 'test' | 'learned' | 'rate';
 
 const NEXT: Array<{ value: NextStep; label: string }> = [
   { value: 'bigger', label: 'Plan a bigger test' },
@@ -30,31 +32,39 @@ const NEXT: Array<{ value: NextStep; label: string }> = [
 ];
 
 /**
- * The weekly check-in, in two or three short steps:
+ * The weekly check-in, in two to four short steps:
  * 1. Did it show up? (this week's moments, plus room for one more)
- * 2. Did you run your test? (only when one is open)
- * 3. How true does it feel now, with the evidence beside it, and what next?
- * Everything is saved together when you finish.
+ * 2. Did you run your test? Only when one is open; if so, what happened, as in the record wizard.
+ * 3. What does it tell you? Only when the test was run.
+ * 4. How true does it feel now, with the evidence beside it, and what next?
+ * Everything is saved together when you finish. The rating is asked once, and also counts as the result's.
  */
-export function CheckInDialog({ run, assumption, onFinish, onClose }: CheckInDialogProps) {
+export function CheckInDialog({ doc, run, assumption, onFinish, onClose }: CheckInDialogProps) {
   const test = openTests(run)[0] ?? null;
-  const steps: Step[] = test ? ['notice', 'test', 'rate'] : ['notice', 'rate'];
   const was = currentRating(run);
   const moments = momentsSinceCheckIn(run);
 
   const [index, setIndex] = useState(0);
   const [extra, setExtra] = useState<{ kind: Moment['kind']; text: string }>({ kind: 'noticed', text: '' });
   const [ran, setRan] = useState(true);
-  const [happened, setHappened] = useState('');
-  const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const [draft, setDraft] = useState<ResultDraft>(EMPTY_RESULT);
   const [rating, setRating] = useState(was);
   const [next, setNext] = useState<NextStep>(test ? 'bigger' : 'notice');
   const root = useRef<HTMLDivElement>(null);
   useStepFocus(root, index);
 
+  const recording = !!test && ran;
+  const steps: Step[] = ['notice', ...(test ? (['test'] as const) : []), ...(recording ? (['learned'] as const) : []), 'rate'];
   const step = steps[index];
   const last = index === steps.length - 1;
-  const result = test && ran && happened.trim() ? { testId: test.id, happened: happened.trim(), learned: '', outcome, rating } : null;
+  const question = useReflection(doc, run.cardId, test?.plan.expect ?? '', draft.happened, step === 'learned');
+  const change = (patch: Partial<ResultDraft>) => setDraft((d) => ({ ...d, ...patch }));
+  const blocked = step === 'test' && recording && !draft.happened.trim();
+
+  const result =
+    test && recording
+      ? { testId: test.id, happened: draft.happened.trim(), learned: draft.learned.trim(), outcome: draft.outcome, rating }
+      : null;
 
   // What's been logged since the last rating, plus anything entered in this check-in.
   const base = evidence(run, lastRatingAt(run));
@@ -67,11 +77,13 @@ export function CheckInDialog({ run, assumption, onFinish, onClose }: CheckInDia
   const titles: Record<Step, string> = {
     notice: 'Did it show up this week?',
     test: 'Did you run your test?',
+    learned: 'What does it tell you?',
     rate: 'How true does it feel now?',
   };
   const icons: Record<Step, React.ReactNode> = {
     notice: <EyeIcon size={22} />,
     test: <FlaskIcon size={22} />,
+    learned: undefined,
     rate: <CheckCircleIcon size={22} />,
   };
 
@@ -83,6 +95,7 @@ export function CheckInDialog({ run, assumption, onFinish, onClose }: CheckInDia
       icon={icons[step]}
       top={<StepBar index={index} count={steps.length} label={`Week ${weekNumber(run)} check-in`} onClose={onClose} />}
       onSubmit={() => {
+        if (blocked) return;
         if (!last) {
           setIndex(index + 1);
           return;
@@ -103,7 +116,7 @@ export function CheckInDialog({ run, assumption, onFinish, onClose }: CheckInDia
             </button>
           )}
           <span className={ds.grow} />
-          <button type="submit" className={ds.primary}>
+          <button type="submit" className={ds.primary} disabled={blocked}>
             {last ? 'Finish' : 'Next'}
           </button>
         </>
@@ -152,25 +165,15 @@ export function CheckInDialog({ run, assumption, onFinish, onClose }: CheckInDia
                 Not yet
               </button>
             </div>
-            {ran ? (
-              <>
-                <textarea
-                  className={cx(ds.textarea, styles.big)}
-                  aria-label="What happened"
-                  rows={3}
-                  value={happened}
-                  placeholder="What happened?"
-                  onChange={(event) => setHappened(event.target.value)}
-                />
-                <OutcomeChoice value={outcome} onChange={setOutcome} />
-              </>
-            ) : null}
+            {ran ? <HappenedFields test={test} draft={draft} onChange={change} /> : null}
           </>
         ) : null}
 
+        {step === 'learned' ? <LearnedField draft={draft} onChange={change} question={question} /> : null}
+
         {step === 'rate' ? (
           <>
-            <EvidenceList evidence={since} extra={result ? outcomeLine(outcome) : undefined} />
+            <EvidenceList evidence={since} extra={result ? outcomeLine(draft.outcome) : undefined} />
             <RatingSlider label="Rate it from 0 to 100" value={rating} was={was} onChange={setRating} />
             <fieldset className={forms.choices}>
               <legend className={ds.label} style={{ marginBottom: 8 }}>

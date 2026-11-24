@@ -13,6 +13,92 @@ import { RatingSlider } from './RatingSlider';
 import { EvidenceList, OutcomeChoice, StepBar, useStepFocus } from './WizardParts';
 import styles from './Wizard.module.css';
 
+/** The evidence this result adds, for the "Since your last rating" list. */
+export function outcomeLine(outcome: Outcome | null): { against?: string; forIt?: string } | undefined {
+  if (outcome === 'better') return { against: 'This test went better than predicted' };
+  if (outcome === 'expected') return { forIt: 'This test went as predicted' };
+  return undefined;
+}
+
+/** The fields of a result, filled in by the record wizard or the check-in. */
+export interface ResultDraft {
+  happened: string;
+  outcome: Outcome | null;
+  learned: string;
+}
+
+export const EMPTY_RESULT: ResultDraft = { happened: '', outcome: null, learned: '' };
+
+interface FieldsProps {
+  draft: ResultDraft;
+  onChange: (patch: Partial<ResultDraft>) => void;
+}
+
+/** Recording, first part: what happened, next to the prediction, and how it compared. */
+export function HappenedFields({ test, draft, onChange }: FieldsProps & { test: TestEntry }) {
+  return (
+    <>
+      {test.plan.expect ? (
+        <div className={styles.expect}>
+          <TargetIcon />
+          <div>
+            <span>You predicted</span>
+            {test.plan.expect}
+          </div>
+        </div>
+      ) : null}
+      <textarea
+        className={cx(ds.textarea, styles.big)}
+        aria-label="What happened"
+        rows={4}
+        value={draft.happened}
+        placeholder="What did you do, and how did people respond?"
+        onChange={(event) => onChange({ happened: event.target.value })}
+      />
+      <div>
+        <p className={styles.sub}>Compared with your prediction</p>
+        <OutcomeChoice value={draft.outcome} onChange={(outcome) => onChange({ outcome })} />
+      </div>
+    </>
+  );
+}
+
+/** Recording, second part: what the result tells you, with an optional question from the AI. */
+export function LearnedField({ draft, onChange, question }: FieldsProps & { question: string | null }) {
+  return (
+    <div>
+      <textarea
+        className={cx(ds.textarea, styles.big)}
+        aria-label="What it tells you"
+        rows={3}
+        value={draft.learned}
+        placeholder="What does this say about the assumption?"
+        onChange={(event) => onChange({ learned: event.target.value })}
+      />
+      {question ? (
+        <div className={styles.ask}>
+          <SparkIcon size={14} />
+          <div>
+            <b>A question to consider</b>
+            {question}
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** Asks the AI for one reflection question each time `active` turns on. Null until one arrives. */
+export function useReflection(doc: MapDoc, cardId: string, expect: string, happened: string, active: boolean) {
+  const question = useAssist('question', doc, cardId);
+  useEffect(() => {
+    if (active && happened.trim()) void question.run({ expect, happened: happened.trim() });
+    // Only when the step opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active]);
+  return question.state.status === 'done' ? question.state.value.question : null;
+}
+
 interface RecordWizardProps {
   doc: MapDoc;
   run: TestRun;
@@ -22,34 +108,21 @@ interface RecordWizardProps {
   onClose: () => void;
 }
 
-/** The evidence this result adds, for the "Since your last rating" list. */
-export function outcomeLine(outcome: Outcome | null): { against?: string; forIt?: string } | undefined {
-  if (outcome === 'better') return { against: 'This test went better than predicted' };
-  if (outcome === 'expected') return { forIt: 'This test went as predicted' };
-  return undefined;
-}
-
 /**
  * Records a test in two steps:
  * 1. What happened, next to the prediction, and how it compared.
  * 2. What it tells you (with an optional question from the AI), then the rating, with the evidence beside it.
+ * The weekly check-in reuses both parts for an open test.
  */
 export function RecordWizard({ doc, run, test, onSave, onSkip, onClose }: RecordWizardProps) {
   const was = currentRating(run);
   const [step, setStep] = useState(0);
-  const [happened, setHappened] = useState('');
-  const [outcome, setOutcome] = useState<Outcome | null>(null);
-  const [learned, setLearned] = useState('');
+  const [draft, setDraft] = useState<ResultDraft>(EMPTY_RESULT);
   const [rating, setRating] = useState(was);
   const root = useRef<HTMLDivElement>(null);
-  const question = useAssist('question', doc, run.cardId);
+  const question = useReflection(doc, run.cardId, test.plan.expect, draft.happened, step === 1);
+  const change = (patch: Partial<ResultDraft>) => setDraft((d) => ({ ...d, ...patch }));
   useStepFocus(root, step);
-
-  useEffect(() => {
-    if (step === 1 && happened.trim()) void question.run({ expect: test.plan.expect, happened: happened.trim() });
-    // Only when the step changes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step]);
 
   return (
     <Dialog
@@ -59,10 +132,10 @@ export function RecordWizard({ doc, run, test, onSave, onSkip, onClose }: Record
       top={<StepBar index={step} count={2} onClose={onClose} />}
       onSubmit={() => {
         if (step === 0) {
-          if (happened.trim()) setStep(1);
+          if (draft.happened.trim()) setStep(1);
           return;
         }
-        onSave({ happened: happened.trim(), learned: learned.trim(), outcome, rating });
+        onSave({ happened: draft.happened.trim(), learned: draft.learned.trim(), outcome: draft.outcome, rating });
         onClose();
       }}
       onClose={onClose}
@@ -85,7 +158,7 @@ export function RecordWizard({ doc, run, test, onSave, onSkip, onClose }: Record
             </button>
           )}
           <span className={ds.grow} />
-          <button type="submit" className={ds.primary} disabled={step === 0 && !happened.trim()}>
+          <button type="submit" className={ds.primary} disabled={step === 0 && !draft.happened.trim()}>
             {step === 0 ? 'Next' : 'Save result'}
           </button>
         </>
@@ -93,51 +166,11 @@ export function RecordWizard({ doc, run, test, onSave, onSkip, onClose }: Record
     >
       <div ref={root} style={{ display: 'contents' }}>
         {step === 0 ? (
-          <>
-            {test.plan.expect ? (
-              <div className={styles.expect}>
-                <TargetIcon />
-                <div>
-                  <span>You predicted</span>
-                  {test.plan.expect}
-                </div>
-              </div>
-            ) : null}
-            <textarea
-              className={cx(ds.textarea, styles.big)}
-              aria-label="What happened"
-              rows={4}
-              value={happened}
-              placeholder="What did you do, and how did people respond?"
-              onChange={(event) => setHappened(event.target.value)}
-            />
-            <div>
-              <p className={styles.sub}>Compared with your prediction</p>
-              <OutcomeChoice value={outcome} onChange={setOutcome} />
-            </div>
-          </>
+          <HappenedFields test={test} draft={draft} onChange={change} />
         ) : (
           <>
-            <div>
-              <textarea
-                className={cx(ds.textarea, styles.big)}
-                aria-label="What it tells you"
-                rows={3}
-                value={learned}
-                placeholder="What does this say about the assumption?"
-                onChange={(event) => setLearned(event.target.value)}
-              />
-              {question.state.status === 'done' ? (
-                <div className={styles.ask}>
-                  <SparkIcon size={14} />
-                  <div>
-                    <b>A question to consider</b>
-                    {question.state.value.question}
-                  </div>
-                </div>
-              ) : null}
-            </div>
-            <EvidenceList evidence={evidence(run, lastRatingAt(run))} extra={outcomeLine(outcome)} />
+            <LearnedField draft={draft} onChange={change} question={question} />
+            <EvidenceList evidence={evidence(run, lastRatingAt(run))} extra={outcomeLine(draft.outcome)} />
             <RatingSlider label="How true does it feel now?" value={rating} was={was} onChange={setRating} />
           </>
         )}
