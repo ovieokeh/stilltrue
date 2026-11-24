@@ -65,8 +65,8 @@ function Sparkline({ values }: { values: number[] }) {
 
 function trend(run: TestRun): string {
   const now = currentRating(run);
-  if (now === run.startRating) return 'same as at the start';
-  return `${now < run.startRating ? 'down' : 'up'} from ${run.startRating}`;
+  if (now === run.startRating) return 'Same as at the start';
+  return `${now < run.startRating ? 'Down' : 'Up'} from ${run.startRating}`;
 }
 
 /**
@@ -213,19 +213,22 @@ export function TestPanel({ doc, tests, startCardId, onShowCard, onEditCard, onP
           <div className={styles.belief}>
             <div>
               <strong>{currentRating(run)}</strong>
-              <small>
-                How true it feels · {trend(run)}
-                <InfoTip
-                  label="About this rating"
-                  open={ratingInfoOpen}
-                  onToggle={() => setRatingInfoOpen((o) => !o)}
-                  onClose={() => setRatingInfoOpen(false)}
-                >
-                  Always your own rating. Evidence is shown beside it and when you rate, but never changes it.
-                </InfoTip>
-              </small>
+              <small>How true it feels</small>
             </div>
-            <Sparkline values={ratings(run).map((r) => r.value)} />
+            <div className={styles.trend}>
+              <Sparkline values={ratings(run).map((r) => r.value)} />
+              <small>{trend(run)}</small>
+            </div>
+            <span className={styles.beliefInfo}>
+              <InfoTip
+                label="About this rating"
+                open={ratingInfoOpen}
+                onToggle={() => setRatingInfoOpen((o) => !o)}
+                onClose={() => setRatingInfoOpen(false)}
+              >
+                Always your own rating. Evidence is shown beside it and when you rate, but never changes it.
+              </InfoTip>
+            </span>
           </div>
           {run.events.length ? (
             <div className={styles.stats}>

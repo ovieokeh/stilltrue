@@ -88,11 +88,32 @@
   background: var(--color-card);
 }
 
+/* Positioned so the info note opens over this row. */
 .belief {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 14px;
   padding: 12px 14px;
+}
+
+/* The sparkline, with the change since the start beneath it. */
+.trend {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.belief .trend small {
+  margin-top: 0;
+}
+
+/* The info icon sits in the card's top-right corner. */
+.beliefInfo {
+  align-self: flex-start;
+  margin: -8px -10px 0 -10px;
 }
 
 .stats {
@@ -159,9 +180,7 @@
 }
 
 .belief small {
-  display: flex;
-  align-items: center;
-  gap: 4px;
+  display: block;
   margin-top: 4px;
   color: var(--color-pencil);
   font: 400 12px / 1.3 var(--font-sans);
@@ -340,11 +359,12 @@
   font: 400 12px / 1.3 var(--font-sans);
 }
 
+/* Dates on one line, the calendar link below. */
 .footer {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
   padding: 10px var(--space-4);
   border-top: 1px solid var(--color-line);
   color: var(--color-pencil);
@@ -358,6 +378,7 @@
   background: transparent;
   color: var(--color-ink);
   font: 500 12px / 1 var(--font-sans);
+  white-space: nowrap;
   text-decoration: underline;
   text-underline-offset: 3px;
   cursor: pointer;
