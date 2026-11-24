@@ -22,7 +22,7 @@ export function MapMenu({ doc, onImport, onOpenAiSettings, history }: MapMenuPro
   const importFile = async (file: File) => {
     const imported = parseMapFile(await file.text());
     if (!imported) {
-      window.alert('That file isn’t an Immunity Map export.');
+      window.alert('That file isn’t a StillTrue export.');
       return;
     }
     const hasWork = doc.cards.some((card) => card.text.trim()) || doc.title.trim();

@@ -89,5 +89,5 @@ export function mapFileName(doc: MapDoc): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
-  return `${slug || 'immunity-map'}.json`;
+  return `${slug || 'stilltrue'}.json`;
 }

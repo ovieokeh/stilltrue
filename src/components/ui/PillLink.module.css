@@ -14,6 +14,13 @@
     transform var(--dur-fast) var(--ease-out);
 }
 
+.small {
+  min-height: 40px;
+  padding: 0 18px;
+  font-size: var(--text-ui);
+  white-space: nowrap;
+}
+
 .pill:hover {
   background: var(--color-accent);
   transform: translateY(-1px);

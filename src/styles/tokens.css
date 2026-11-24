@@ -40,6 +40,14 @@
   --color-on-accent: light-dark(#fffefb, #141311);
   --color-accent-soft: color-mix(in srgb, var(--color-accent) 10%, transparent);
 
+  /* Brand (StillTrue amber). Only for pops: the logo and the rating line.
+   * Darker on light for contrast. Never for controls; those use the accent. */
+  --color-brand: light-dark(#b06a2e, #c98245);
+  /* The brand's own dark block (the coach section), the same in both themes. */
+  --color-brand-ink: #1a1916;
+  --color-brand-cream: #efeae2;
+  --color-brand-amber: #c98245;
+
   /* Status tints */
   --color-ok: light-dark(#2e6b4f, #8fc7a8);
   --color-ok-soft: color-mix(in srgb, var(--color-ok) 11%, transparent);
@@ -57,7 +65,7 @@
 
   /* Type
    * Sans (Inter) for everything you read or type in the app.
-   * Serif (Newsreader) only for brand moments: the wordmark and the landing headline.
+   * Serif (Newsreader) only for brand moments: the wordmark and the landing page's headings and quotes.
    */
   --font-serif: var(--font-newsreader), Georgia, serif;
   --font-sans: var(--font-inter), system-ui, sans-serif;

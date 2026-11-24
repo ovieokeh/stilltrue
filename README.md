@@ -1,6 +1,8 @@
-# Immunity Map
+# StillTrue
 
-A paper-styled tool for building an Immunity to Change map (after Kegan & Lahey).
+Find the belief that keeps you stuck, then test whether it’s still true. A paper-styled tool for building and testing an Immunity to Change map (after Kegan & Lahey).
+
+The brand files are in `../brand/` (`stilltrue.svg` outlined, `stilltrue-text.svg` editable). Storage keys and the export format still say `immunity-map`, on purpose: renaming them would lose saved maps.
 
 ## Run
 
@@ -30,7 +32,6 @@ src/
   components/
     ui/                    Primitives: IconButton, InfoTip, Sheet, PillLink, icons
     site/                  Logo, ThemeToggle, SiteHeader, SiteFooter
-    landing/               MapPreview
     map/                   MapScreen → MapBoard → Lane, Card, Port, Connector, BoardControls
                            useBoardInteractions (drag, wire, hover, selection)
 ```

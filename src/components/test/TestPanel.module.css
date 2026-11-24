@@ -193,14 +193,14 @@
 
 .spark polyline {
   fill: none;
-  stroke: var(--color-accent);
+  stroke: var(--color-brand);
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
 .spark circle {
-  fill: var(--color-accent);
+  fill: var(--color-brand);
 }
 
 .due {

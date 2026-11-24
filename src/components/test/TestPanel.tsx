@@ -107,7 +107,7 @@ export function TestPanel({ doc, tests, startCardId, onShowCard, onEditCard, onP
 
   const addToCalendar = (r: TestRun) =>
     downloadText(
-      'immunity-map-check-in.ics',
+      'stilltrue-check-in.ics',
       checkInCalendar(r, textOf(r.cardId) ?? 'Big assumption', `${window.location.origin}/map`),
       'text/calendar',
     );

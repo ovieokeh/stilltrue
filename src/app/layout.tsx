@@ -20,8 +20,8 @@ const newsreader = Newsreader({
 });
 
 export const metadata: Metadata = {
-  title: 'Immunity Map',
-  description: 'Map what keeps a goal from moving.',
+  title: 'StillTrue',
+  description: 'Find the belief that keeps you stuck, and test whether it’s still true.',
 };
 
 export const viewport: Viewport = {

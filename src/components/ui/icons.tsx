@@ -226,3 +226,40 @@ export function SystemIcon(props: IconProps) {
     </Icon>
   );
 }
+
+/** Two linked cards: a connection on the map. */
+export function LinkedCardsIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <rect x="1" y="2.5" width="5" height="4.5" rx="1.25" />
+      <rect x="10" y="9" width="5" height="4.5" rx="1.25" />
+      <path d="M6 4.75C9 4.75 7 11.25 10 11.25" />
+    </Icon>
+  );
+}
+
+export function CalendarCheckIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <rect x="2" y="3" width="12" height="11" rx="2" />
+      <path d="M2 6.5h12M5.5 1.75v2.5M10.5 1.75v2.5M5.75 10.25l1.5 1.5 3-3" />
+    </Icon>
+  );
+}
+
+export function BookIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M8 4C6.5 3 4.5 2.6 2 3v9.5c2.5-.4 4.5 0 6 1 1.5-1 3.5-1.4 6-1V3c-2.5-.4-4.5 0-6 1zM8 4v9.5" />
+    </Icon>
+  );
+}
+
+export function LockIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <rect x="3" y="7" width="10" height="7" rx="1.5" />
+      <path d="M5.25 7V5a2.75 2.75 0 0 1 5.5 0v2M8 10v1.75" />
+    </Icon>
+  );
+}
