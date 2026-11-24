@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useMemo, useRef, useState, type Dispatch, type PointerEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type PointerEvent } from 'react';
 import { PlusIcon } from '@/components/ui/icons';
 import { Sheet } from '@/components/ui/Sheet';
 import { createId } from '@/lib/id';
@@ -8,6 +8,7 @@ import { COLUMNS, LAST_COLUMN } from '@/lib/map/columns';
 import { columnIds, lineage } from '@/lib/map/geometry';
 import type { MapAction } from '@/lib/map/reducer';
 import type { MapCard, MapDoc } from '@/lib/map/types';
+import { LaneMinimap } from '../LaneMinimap';
 import { useCardFocus } from '../useCardFocus';
 import { ConnectSheet } from './ConnectSheet';
 import { LaneStepper } from './LaneStepper';
@@ -21,6 +22,10 @@ const SWIPE_DISTANCE = 64;
 interface PhoneMapProps {
   doc: MapDoc;
   dispatch: Dispatch<MapAction>;
+  reviewCounts: ReadonlyMap<string, number>;
+  /** A card to show and ring briefly; the view switches to its lane. */
+  spotlight: string | null;
+  onOpenReviews: (cardId: string) => void;
 }
 
 /**
@@ -29,7 +34,7 @@ interface PhoneMapProps {
  * Chips on a card trace its chain into the neighboring lane.
  * The "+" opens a sheet for linking to cards in the next lane.
  */
-export function PhoneMap({ doc, dispatch }: PhoneMapProps) {
+export function PhoneMap({ doc, dispatch, reviewCounts, spotlight, onOpenReviews }: PhoneMapProps) {
   const [lane, setLane] = useState(0);
   const [direction, setDirection] = useState<1 | -1>(1);
   const [trace, setTrace] = useState<string | null>(null);
@@ -61,6 +66,19 @@ export function PhoneMap({ doc, dispatch }: PhoneMapProps) {
     },
     [dispatch, goTo, requestFocus],
   );
+
+  // Showing a card from elsewhere (e.g. the Refine panel) switches to its lane.
+  useEffect(() => {
+    if (!spotlight) return;
+    const card = byId.get(spotlight);
+    if (!card) return;
+    goTo(card.col);
+    requestAnimationFrame(() =>
+      document.querySelector(`[data-card-id="${CSS.escape(spotlight)}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }),
+    );
+    // Only react to a new spotlight, not to lane changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [spotlight]);
 
   const traceTo = useCallback(
     (id: string, col: number) => {
@@ -127,6 +145,9 @@ export function PhoneMap({ doc, dispatch }: PhoneMapProps) {
                 prevLabel={COLUMNS[lane - 1]?.label}
                 nextLabel={COLUMNS[lane + 1]?.label}
                 tone={toneFor(id)}
+                reviewCount={reviewCounts.get(id) ?? 0}
+                spotlit={spotlight === id}
+                onOpenReviews={onOpenReviews}
                 registerTextarea={registerTextarea}
                 onText={(cardId, text) => dispatch({ type: 'setText', id: cardId, text })}
                 onTraceBack={(cardId) => traceTo(cardId, lane - 1)}
@@ -144,6 +165,10 @@ export function PhoneMap({ doc, dispatch }: PhoneMapProps) {
           </button>
         </div>
       </Sheet>
+
+      <div className={styles.lanes}>
+        <LaneMinimap start={lane} count={1} onShow={goTo} />
+      </div>
 
       {source ? (
         <ConnectSheet

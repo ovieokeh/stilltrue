@@ -7,6 +7,7 @@ import { cx } from '@/lib/cx';
 import { BOARD, type Box } from '@/lib/map/geometry';
 import type { MapCard } from '@/lib/map/types';
 import { Port } from './Port';
+import { ReviewBadge } from './ReviewBadge';
 import styles from './Card.module.css';
 
 export interface CardState {
@@ -33,6 +34,15 @@ interface CardProps {
   placeholder: string;
   canConnect: boolean;
   state: CardState;
+  /** Open Refine suggestions for this card. */
+  reviewCount: number;
+  /** Briefly ringed, e.g. after "Show card" in the Refine panel. */
+  spotlit: boolean;
+  /** Part of the suggestion being previewed. */
+  previewed: boolean;
+  /** Suggested replacement text, shown over the card while previewing. */
+  previewText: string | null;
+  onOpenReviews: (id: string) => void;
   registerTextarea: (id: string, element: HTMLTextAreaElement | null) => void;
   onPointerDown: (id: string, event: PointerEvent) => void;
   onMouseDown: (event: MouseEvent) => void;
@@ -54,6 +64,11 @@ export function Card({
   placeholder,
   canConnect,
   state,
+  reviewCount,
+  spotlit,
+  previewed,
+  previewText,
+  onOpenReviews,
   registerTextarea,
   onPointerDown,
   onMouseDown,
@@ -96,6 +111,8 @@ export function Card({
           state.target && styles.target,
           state.lit && styles.lit,
           state.dimmed && styles.dimmed,
+          spotlit && styles.spotlit,
+          previewed && styles.previewed,
         )}
         onPointerDown={(event) => onPointerDown(card.id, event)}
         onMouseDown={onMouseDown}
@@ -111,7 +128,15 @@ export function Card({
           onKeyDown={handleKeyDown}
         />
 
+        {previewText ? (
+          <div className={styles.previewText} aria-hidden="true">
+            {previewText}
+          </div>
+        ) : null}
+
         {state.hasIn ? <span className={styles.inDot} aria-hidden="true" /> : null}
+
+        {reviewCount > 0 ? <ReviewBadge count={reviewCount} onOpen={() => onOpenReviews(card.id)} /> : null}
 
         {canConnect ? (
           <Port

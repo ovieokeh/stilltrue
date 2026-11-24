@@ -1,0 +1,140 @@
+.dialog {
+  width: min(440px, calc(100vw - 2 * var(--space-4)));
+  padding: 0;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-sheet);
+  color: var(--color-ink);
+  box-shadow: var(--shadow-pop);
+}
+
+.dialog[open] {
+  animation: dialog-in var(--dur) var(--ease-out);
+}
+
+.dialog::backdrop {
+  background: rgb(20 19 17 / 0.4);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5);
+}
+
+.title {
+  margin: 0;
+  font: 500 20px / 1.2 var(--font-serif);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font: 500 13px / 1.2 var(--font-sans);
+  color: var(--color-ink-soft);
+}
+
+.field select,
+.field input {
+  height: 40px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-card);
+  color: var(--color-ink);
+  font: 400 14px / 1 var(--font-sans);
+}
+
+.keyRow {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.keyRow input {
+  flex: 1;
+  min-width: 0;
+  font-family: ui-monospace, monospace;
+}
+
+.toggle {
+  flex: none;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-ink);
+  font: 500 13px / 1 var(--font-sans);
+  cursor: pointer;
+}
+
+.toggle:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.check {
+  min-height: 18px;
+  margin: 0;
+  color: var(--color-pencil);
+  font: 400 13px / 1.4 var(--font-sans);
+}
+
+.checkOk {
+  color: light-dark(#2e6b4f, #8fc7a8);
+}
+
+.checkFailed {
+  color: light-dark(#a2471f, #e3a081);
+}
+
+/* The "i" note is positioned against this field. */
+.keyField {
+  position: relative;
+}
+
+.labelRow {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 24px;
+}
+
+.keyField code {
+  font-size: 12px;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.primary,
+.secondary {
+  height: 38px;
+  padding: 0 18px;
+  border-radius: var(--radius-pill);
+  font: 500 14px / 1 var(--font-sans);
+  cursor: pointer;
+}
+
+.primary {
+  border: 0;
+  background: var(--color-ink);
+  color: var(--color-on-ink);
+}
+
+.secondary {
+  border: 1px solid var(--color-line-strong);
+  background: transparent;
+  color: var(--color-ink);
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+}

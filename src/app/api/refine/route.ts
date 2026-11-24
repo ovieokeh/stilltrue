@@ -1,0 +1,33 @@
+import { z } from 'zod';
+import { providerInfo } from '@/lib/refine/catalog';
+import { RefineError } from '@/lib/refine/errors';
+import { runRefine } from '@/lib/refine/server/run';
+import type { RefineRequest } from '@/lib/refine/types';
+import { isMapDoc } from '@/lib/map/storage';
+
+const BodySchema = z.object({
+  provider: z.string(),
+  model: z.string(),
+  apiKey: z.string().optional(),
+  doc: z.unknown(),
+});
+
+/**
+ * POST /api/refine
+ * Reviews a map with the user's chosen provider and key.
+ * The key is used for this one request and never stored or logged.
+ */
+export async function POST(request: Request) {
+  try {
+    const body = BodySchema.safeParse(await request.json().catch(() => null));
+    if (!body.success || !isMapDoc(body.data.doc) || !providerInfo(body.data.provider)) {
+      throw new RefineError('invalid_request', 'The request was malformed.');
+    }
+    const result = await runRefine(body.data as RefineRequest);
+    return Response.json(result);
+  } catch (error) {
+    if (!(error instanceof RefineError)) console.error('[refine] unexpected error:', error);
+    const failure = error instanceof RefineError ? error : new RefineError('provider', 'Refine failed unexpectedly.');
+    return Response.json({ error: failure.toJSON() }, { status: failure.status });
+  }
+}

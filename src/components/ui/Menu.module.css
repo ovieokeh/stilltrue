@@ -37,7 +37,12 @@
   color: var(--color-pencil);
 }
 
-.item:hover,
+.item:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.item:not(:disabled):hover,
 .item:focus-visible {
   background: var(--color-hover);
   outline: none;

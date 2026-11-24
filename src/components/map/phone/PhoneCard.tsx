@@ -5,6 +5,7 @@ import { IconButton } from '@/components/ui/IconButton';
 import { CloseIcon, PlusIcon } from '@/components/ui/icons';
 import { cx } from '@/lib/cx';
 import type { MapCard } from '@/lib/map/types';
+import { ReviewBadge } from '../ReviewBadge';
 import styles from './PhoneCard.module.css';
 
 export type PhoneCardTone = 'default' | 'lit' | 'dim';
@@ -20,6 +21,9 @@ interface PhoneCardProps {
   prevLabel?: string;
   nextLabel?: string;
   tone: PhoneCardTone;
+  reviewCount: number;
+  spotlit: boolean;
+  onOpenReviews: (id: string) => void;
   registerTextarea: (id: string, element: HTMLTextAreaElement | null) => void;
   onText: (id: string, text: string) => void;
   onTraceBack: (id: string) => void;
@@ -41,6 +45,9 @@ export function PhoneCard({
   prevLabel,
   nextLabel,
   tone,
+  reviewCount,
+  spotlit,
+  onOpenReviews,
   registerTextarea,
   onText,
   onTraceBack,
@@ -69,7 +76,11 @@ export function PhoneCard({
   const lit = tone === 'lit';
 
   return (
-    <article className={cx(styles.card, lit && styles.lit, tone === 'dim' && styles.dim)}>
+    <article
+      className={cx(styles.card, lit && styles.lit, tone === 'dim' && styles.dim, spotlit && styles.spotlit)}
+      data-card-id={card.id}
+    >
+      {reviewCount > 0 ? <ReviewBadge count={reviewCount} onOpen={() => onOpenReviews(card.id)} /> : null}
       <textarea
         ref={setRef}
         rows={1}

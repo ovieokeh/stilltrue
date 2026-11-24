@@ -1,0 +1,29 @@
+.badge {
+  position: absolute;
+  top: -9px;
+  left: -9px;
+  z-index: 3;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font: 600 11px / 20px var(--font-sans);
+  text-align: center;
+  cursor: pointer;
+  box-shadow: 0 0 0 2px var(--color-sheet);
+  animation: badge-in var(--dur) var(--ease-out);
+}
+
+.badge:hover {
+  transform: scale(1.1);
+}
+
+@keyframes badge-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}

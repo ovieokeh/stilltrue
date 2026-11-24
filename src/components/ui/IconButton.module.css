@@ -32,7 +32,12 @@
   height: 44px;
 }
 
-.ghost:hover {
+.button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.ghost:not(:disabled):hover {
   color: var(--color-ink);
   background: var(--color-hover);
 }

@@ -34,12 +34,27 @@ import { useBoardInteractions } from './useBoardInteractions';
 import { useCardFocus } from './useCardFocus';
 import styles from './MapBoard.module.css';
 
+/** A proposed change to draw on the board without applying it. */
+export interface BoardPreview {
+  /** Cards to highlight. */
+  cardIds: string[];
+  link: { from: string; to: string } | null;
+  newCard: { col: number; text: string; linkFrom: string | null } | null;
+  rewrite: { cardId: string; text: string } | null;
+}
+
 interface MapBoardProps {
   doc: MapDoc;
   dispatch: Dispatch<MapAction>;
+  preview: BoardPreview | null;
   metrics: BoardMetrics;
   /** Slide the window so a lane is visible. */
   onShowLane: (col: number) => void;
+  /** Open Refine suggestions per card. */
+  reviewCounts: ReadonlyMap<string, number>;
+  /** A card to ring briefly. */
+  spotlight: string | null;
+  onOpenReviews: (cardId: string) => void;
 }
 
 /**
@@ -47,7 +62,16 @@ interface MapBoardProps {
  * Layers, back to front:
  * lane tints → backdrop (clears selection) → headers → connectors → cards → controls → rails → live wire.
  */
-export function MapBoard({ doc, dispatch, metrics, onShowLane }: MapBoardProps) {
+export function MapBoard({
+  doc,
+  dispatch,
+  preview,
+  metrics,
+  onShowLane,
+  reviewCounts,
+  spotlight,
+  onOpenReviews,
+}: MapBoardProps) {
   const boardRef = useRef<HTMLDivElement>(null);
   const { registerTextarea, focusCard, requestFocus } = useCardFocus(doc.cards);
 
@@ -135,6 +159,22 @@ export function MapBoard({ doc, dispatch, metrics, onShowLane }: MapBoardProps) 
   const toBadges = (linksPerCard: Map<string, number>): RailBadge[] =>
     [...linksPerCard].map(([id, count]) => ({ key: id, y: (layout[id]?.y ?? 0) + BOARD.cardHeight / 2, count }));
 
+  // Preview: a dashed accent link, a ghost card, and/or new text on a card.
+  const previewed = new Set(preview?.cardIds ?? []);
+  let ghostLink: { d: string } | null = null;
+  let ghostCard: { x: number; y: number; text: string; linkD: string | null } | null = null;
+  if (preview?.link && layout[preview.link.from] && layout[preview.link.to]) {
+    const a = outPort(layout[preview.link.from], metrics);
+    const b = inPort(layout[preview.link.to]);
+    ghostLink = { d: connectorPath(a, b) };
+  }
+  if (preview?.newCard) {
+    const { col, text, linkFrom } = preview.newCard;
+    const box = { x: laneX(metrics, col), y: slotY(counts[col]), col };
+    const from = linkFrom ? layout[linkFrom] : undefined;
+    ghostCard = { x: box.x, y: box.y, text, linkD: from ? connectorPath(outPort(from, metrics), inPort(box)) : null };
+  }
+
   let wirePath: string | null = null;
   if (ix.wire?.live && layout[ix.wire.from]) {
     const snapBox = ix.wire.over ? layout[ix.wire.over] : null;
@@ -180,7 +220,19 @@ export function MapBoard({ doc, dispatch, metrics, onShowLane }: MapBoardProps) 
             onSelect={() => ix.toggleLink(c.id)}
           />
         ))}
+        {ghostLink ? <path className={styles.ghostPath} d={ghostLink.d} /> : null}
+        {ghostCard?.linkD ? <path className={styles.ghostPath} d={ghostCard.linkD} /> : null}
       </svg>
+
+      {ghostCard ? (
+        <div
+          className={styles.ghostCard}
+          style={{ width: metrics.cardWidth, height: BOARD.cardHeight, transform: `translate(${ghostCard.x}px, ${ghostCard.y}px)` }}
+          aria-hidden="true"
+        >
+          {ghostCard.text}
+        </div>
+      ) : null}
 
       {doc.cards.map((card) => {
         const box = layout[card.id];
@@ -205,6 +257,11 @@ export function MapBoard({ doc, dispatch, metrics, onShowLane }: MapBoardProps) 
               hasIn: incoming.has(card.id),
               hasOut: outgoing.has(card.id),
             }}
+            reviewCount={reviewCounts.get(card.id) ?? 0}
+            spotlit={spotlight === card.id}
+            previewed={previewed.has(card.id)}
+            previewText={preview?.rewrite?.cardId === card.id ? preview.rewrite.text : null}
+            onOpenReviews={onOpenReviews}
             registerTextarea={registerTextarea}
             onPointerDown={ix.onCardPointerDown}
             onMouseDown={ix.onCardMouseDown}

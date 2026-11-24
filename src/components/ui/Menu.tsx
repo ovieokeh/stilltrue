@@ -7,6 +7,7 @@ import styles from './Menu.module.css';
 export interface MenuItem {
   label: string;
   icon?: ReactNode;
+  disabled?: boolean;
   onSelect: () => void;
 }
 
@@ -61,9 +62,10 @@ export function Menu({ label, icon, items }: MenuProps) {
           {items.map((item, index) => (
             <button
               key={item.label}
-              ref={index === 0 ? firstItem : undefined}
+              ref={index === items.findIndex((i) => !i.disabled) ? firstItem : undefined}
               type="button"
               role="menuitem"
+              disabled={item.disabled}
               className={styles.item}
               onClick={() => {
                 setOpen(false);

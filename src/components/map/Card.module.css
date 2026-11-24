@@ -75,6 +75,39 @@
   opacity: 0.38;
 }
 
+.previewed {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 4px var(--color-accent-soft);
+}
+
+.previewText {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  padding: var(--space-3) var(--space-4);
+  border-radius: inherit;
+  background: var(--color-card);
+  color: var(--color-accent);
+  font: 400 var(--text-sm) / 1.38 var(--font-serif);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.spotlit {
+  border-color: var(--color-accent);
+  animation: spotlight 1.6s var(--ease-out);
+}
+
+@keyframes spotlight {
+  0%,
+  40% {
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--color-accent) 22%, transparent);
+  }
+  100% {
+    box-shadow: var(--shadow-card);
+  }
+}
+
 .text {
   display: block;
   width: 100%;
@@ -96,14 +129,15 @@
   font-style: italic;
 }
 
+/* A half circle on the card's outer edge, as if the dot sat behind the card. */
 .inDot {
   position: absolute;
   top: 50%;
-  left: -5px;
-  width: 9px;
-  height: 9px;
-  margin-top: -4.5px;
-  border-radius: var(--radius-pill);
+  left: -6px;
+  width: 5px;
+  height: 10px;
+  margin-top: -5px;
+  border-radius: 10px 0 0 10px;
   background: var(--color-wire);
   pointer-events: none;
 }

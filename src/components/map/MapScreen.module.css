@@ -28,6 +28,18 @@
   min-height: 480px;
 }
 
+/* On wide screens the Refine panel sits beside the board instead of over it. */
+@media (min-width: 1100px) {
+  .withPanel .main {
+    padding-right: 432px;
+  }
+
+  /* The banner has its own 36px side margin; together they clear the panel like the board does. */
+  .withPanel .bannerSlot {
+    padding-right: 396px;
+  }
+}
+
 @media (max-width: 760px) {
   .main {
     padding: 0;

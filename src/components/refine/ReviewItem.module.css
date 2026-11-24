@@ -1,0 +1,160 @@
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px var(--space-4);
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+  background: var(--color-card);
+  transition:
+    border-color var(--dur-fast),
+    box-shadow var(--dur-fast);
+  animation: item-in var(--dur) var(--ease-out);
+}
+
+.highlighted,
+.previewing {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px var(--color-accent-soft);
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.kind {
+  flex: none;
+  padding: 3px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+  font: 600 11px / 1.2 var(--font-sans);
+  letter-spacing: 0.02em;
+}
+
+.kindText {
+  color: var(--color-pencil);
+  font: 500 12px / 1.2 var(--font-sans);
+}
+
+.state {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px 3px 6px;
+  border-radius: var(--radius-pill);
+  background: var(--color-ok-soft);
+  color: var(--color-ok);
+  font: 600 11px / 1.2 var(--font-sans);
+}
+
+.stateDismissed {
+  padding-left: 8px;
+  background: var(--color-hover);
+  color: var(--color-pencil);
+}
+
+.issue {
+  margin: 0;
+  color: var(--color-ink);
+  font: 400 14px / 1.5 var(--font-sans);
+}
+
+.muted {
+  color: var(--color-pencil);
+  font-size: 13px;
+}
+
+.proposal {
+  margin: 0;
+  padding: 10px var(--space-3);
+  border-left: 2px solid var(--color-accent);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: var(--color-hover);
+  color: var(--color-ink);
+  font: 400 15px / 1.42 var(--font-serif);
+}
+
+.done {
+  border-left-color: var(--color-ok);
+}
+
+.proposalLabel {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--color-pencil);
+  font: 500 11px / 1.2 var(--font-sans);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.pair {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+
+.arrow {
+  padding-left: var(--space-3);
+  color: var(--color-muted);
+  font: 400 13px / 1 var(--font-sans);
+}
+
+.actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  color: var(--color-muted);
+  font: 400 12px / 1.4 var(--font-sans);
+}
+
+.apply,
+.dismiss {
+  flex: none;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: var(--radius-pill);
+  font: 500 13px / 1 var(--font-sans);
+  cursor: pointer;
+}
+
+.apply {
+  border: 0;
+  background: var(--color-ink);
+  color: var(--color-on-ink);
+}
+
+.apply:hover {
+  background: var(--color-accent);
+}
+
+.dismiss {
+  border: 1px solid var(--color-line);
+  background: transparent;
+  color: var(--color-pencil);
+}
+
+.dismiss:hover {
+  border-color: var(--color-line-stronger);
+  color: var(--color-ink);
+}
+
+@keyframes item-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}

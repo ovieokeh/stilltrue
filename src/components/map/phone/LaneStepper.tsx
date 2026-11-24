@@ -14,14 +14,14 @@ interface LaneStepperProps {
   onCloseInfo: () => void;
 }
 
-/** The current lane's name, its position among the five, and arrows to step. */
+/** The current lane's name and arrows to step. Position among the five is shown by the mini-map at the bottom. */
 export function LaneStepper({ col, infoOpen, onGo, onToggleInfo, onCloseInfo }: LaneStepperProps) {
   const column = COLUMNS[col];
   const prev = COLUMNS[col - 1];
   const next = COLUMNS[col + 1];
 
   return (
-    <nav className={styles.stepper} aria-label="Lanes">
+    <nav className={styles.stepper} aria-label="Current lane">
       <IconButton
         size="lg"
         label={prev ? `Previous lane: ${prev.label}` : 'First lane'}
@@ -40,11 +40,6 @@ export function LaneStepper({ col, infoOpen, onGo, onToggleInfo, onCloseInfo }: 
           <InfoTip label={`About ${column.label}`} open={infoOpen} onToggle={onToggleInfo} onClose={onCloseInfo}>
             {column.info}
           </InfoTip>
-        </div>
-        <div className={styles.dots} aria-hidden="true">
-          {COLUMNS.map((c, i) => (
-            <i key={c.key} data-on={i === col || undefined} />
-          ))}
         </div>
       </div>
 

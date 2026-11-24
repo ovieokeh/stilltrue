@@ -1,31 +1,42 @@
 'use client';
 
-import { useCallback, useEffect, useReducer, useState } from 'react';
-import { mapReducer } from './reducer';
+import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
+import { historyReducer, initialHistory, type HistoryMeta } from './history';
+import type { MapAction } from './reducer';
 import { createBlankMap, createExampleMap } from './seed';
 import { loadMap, saveMap } from './storage';
 import type { MapDoc } from './types';
 
 const SAVE_DELAY_MS = 200;
 
+export type MapDispatch = (action: MapAction, meta?: HistoryMeta) => void;
+export type HistoryListener = (kind: 'undo' | 'redo', meta: HistoryMeta) => void;
+
 /**
- * The map document, loaded from and saved to this browser.
+ * The map document with undo/redo, loaded from and saved to this browser.
  *
- * - `ready` is false until the saved map has been read,
- *   so the board never flashes the blank map first.
- * - `/map?example` loads the worked example and does not save it
- *   (so it can never overwrite your map). `isExample` lets the UI say so.
- * - `importDoc` replaces the map and always saves it, leaving example mode.
+ * - `ready` is false until the saved map has been read.
+ * - `/map?example` loads the worked example and does not save it.
+ * - `importDoc` replaces the map (clearing history) and always saves it.
+ * - `onHistory` hears about each undo/redo, with the step's meta.
  */
-export function useMapDoc() {
-  const [doc, dispatch] = useReducer(mapReducer, undefined, createBlankMap);
+export function useMapDoc({ onHistory }: { onHistory?: HistoryListener } = {}) {
+  const [state, send] = useReducer(historyReducer, undefined, () => initialHistory(createBlankMap()));
   const [ready, setReady] = useState(false);
   const [isExample, setIsExample] = useState(false);
+  const stateRef = useRef(state);
+  const listenerRef = useRef(onHistory);
+  const doc = state.present;
+
+  useLayoutEffect(() => {
+    stateRef.current = state;
+    listenerRef.current = onHistory;
+  });
 
   useEffect(() => {
     const example = new URLSearchParams(window.location.search).has('example');
     const initial = example ? createExampleMap() : loadMap();
-    if (initial) dispatch({ type: 'replace', doc: initial });
+    if (initial) send({ type: 'reset', doc: initial });
     setIsExample(example);
     setReady(true);
   }, []);
@@ -36,9 +47,28 @@ export function useMapDoc() {
     return () => window.clearTimeout(timer);
   }, [doc, ready, isExample]);
 
+  const dispatch: MapDispatch = useCallback((action, meta) => {
+    if (action.type === 'replace') send({ type: 'reset', doc: action.doc });
+    else send({ type: 'apply', action, meta });
+  }, []);
+
+  const undo = useCallback(() => {
+    const entry = stateRef.current.past.at(-1);
+    if (!entry) return;
+    send({ type: 'undo' });
+    listenerRef.current?.('undo', entry.meta);
+  }, []);
+
+  const redo = useCallback(() => {
+    const entry = stateRef.current.future.at(-1);
+    if (!entry) return;
+    send({ type: 'redo' });
+    listenerRef.current?.('redo', entry.meta);
+  }, []);
+
   const importDoc = useCallback(
     (next: MapDoc) => {
-      dispatch({ type: 'replace', doc: next });
+      send({ type: 'reset', doc: next });
       if (isExample) {
         window.history.replaceState(null, '', '/map');
         setIsExample(false);
@@ -47,5 +77,15 @@ export function useMapDoc() {
     [isExample],
   );
 
-  return { doc, dispatch, ready, isExample, importDoc };
+  return {
+    doc,
+    dispatch,
+    ready,
+    isExample,
+    importDoc,
+    undo,
+    redo,
+    undoLabel: state.past.at(-1)?.meta.label ?? null,
+    redoLabel: state.future.at(-1)?.meta.label ?? null,
+  };
 }

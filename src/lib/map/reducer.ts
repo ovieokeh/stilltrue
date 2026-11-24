@@ -3,12 +3,14 @@ import type { MapDoc } from './types';
 export type MapAction =
   | { type: 'replace'; doc: MapDoc }
   | { type: 'setTitle'; title: string }
-  | { type: 'addCard'; id: string; col: number; link?: { id: string; from: string } }
+  | { type: 'addCard'; id: string; col: number; text?: string; link?: { id: string; from: string } }
   | { type: 'setText'; id: string; text: string }
   | { type: 'removeCard'; id: string }
   | { type: 'reorder'; col: number; ids: string[] }
   | { type: 'addLink'; id: string; from: string; to: string }
-  | { type: 'removeLink'; id: string };
+  | { type: 'removeLink'; id: string }
+  /** Several changes as one step (one undo). */
+  | { type: 'batch'; actions: MapAction[] };
 
 /** A link may only go one lane to the right, and only once. */
 export function canLink(doc: MapDoc, from: string, to: string): boolean {
@@ -28,7 +30,7 @@ export function mapReducer(doc: MapDoc, action: MapAction): MapDoc {
 
     case 'addCard': {
       const ords = doc.cards.filter((card) => card.col === action.col).map((card) => card.ord);
-      const card = { id: action.id, col: action.col, ord: ords.length ? Math.max(...ords) + 1 : 0, text: '' };
+      const card = { id: action.id, col: action.col, ord: ords.length ? Math.max(...ords) + 1 : 0, text: action.text ?? '' };
       const links = action.link
         ? [...doc.links, { id: action.link.id, from: action.link.from, to: action.id }]
         : doc.links;
@@ -64,5 +66,8 @@ export function mapReducer(doc: MapDoc, action: MapAction): MapDoc {
 
     case 'removeLink':
       return { ...doc, links: doc.links.filter((link) => link.id !== action.id) };
+
+    case 'batch':
+      return action.actions.reduce(mapReducer, doc);
   }
 }

@@ -54,6 +54,29 @@ picks how many fit without cards dropping below 196px:
 - phone (content under 640px): one lane at a time (`components/map/phone`). Swipe or use the
   arrows to change lanes. Chips on a card trace its chain; "+" opens a sheet for linking.
 
+## Refine (AI suggestions)
+
+The Refine button reviews the map and adds targeted suggestions: per card (shown as badges)
+or for the whole map. Each can be applied (rewrite a card, add a connection, add a card) or dismissed.
+
+- Provider-neutral core in `src/lib/refine/`: prompt and short-id mapping (`prompt.ts`), output
+  schema (`schema.ts`, zod), validation (`normalize.ts`), and a `RefineProvider` interface
+  (`server/provider.ts`). Adapters live in `server/` (Claude today); `catalog.ts` lists providers
+  and models for the UI.
+- `POST /api/refine` runs on the local server. The API key comes from AI settings (⋯ menu, stored
+  in this browser) and is used per request, never stored server-side. With no key entered, the
+  server falls back to `ANTHROPIC_API_KEY` or an `ant auth login` profile.
+- The map is sent to the chosen provider when you run Refine.
+- Suggestions are Open, Applied, or Dismissed (tabs in the panel). Hovering an open suggestion
+  previews its change on the board (dashed link, ghost card, or new text) before you apply it.
+
+## Undo and redo
+
+Every map change is one step in a history (`src/lib/map/history.ts`), up to 100 steps.
+Typing in one card is grouped into a single step. Applying a Refine suggestion is one step,
+and undoing it reopens the suggestion. Use the header buttons, ⌘Z / ⇧⌘Z, the Undo toast,
+or the ⋯ menu on phones. Importing a map starts a fresh history.
+
 ## Map interactions
 
 - Drag a card up or down to reorder it in its lane (Alt+↑/↓ from the keyboard).

@@ -12,12 +12,16 @@
   touch-action: none;
 }
 
+/* A half circle on the card's outer edge (the button is centered on that edge). */
 .dot {
-  width: 9px;
-  height: 9px;
+  width: 5px;
+  height: 10px;
   border: 1.5px solid var(--color-wire);
-  border-radius: var(--radius-pill);
+  border-left: 0;
+  border-radius: 0 10px 10px 0;
   background: var(--color-card);
+  transform: translateX(3px);
+  transform-origin: left center;
   transition:
     transform var(--dur-fast),
     border-color var(--dur-fast),
@@ -31,7 +35,7 @@
 .port:hover .dot,
 .port:focus-visible .dot,
 .port[data-active] .dot {
-  transform: scale(1.4);
+  transform: translateX(3px) scale(1.4);
   border-color: var(--color-accent);
   background: var(--color-accent);
 }

@@ -35,25 +35,3 @@
   letter-spacing: -0.01em;
   white-space: nowrap;
 }
-
-.dots {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.dots i {
-  display: block;
-  width: 6px;
-  height: 6px;
-  border-radius: var(--radius-pill);
-  background: var(--color-line-strong);
-  transition:
-    width var(--dur) var(--ease-out),
-    background var(--dur-fast);
-}
-
-.dots i[data-on] {
-  width: 18px;
-  background: var(--color-ink);
-}

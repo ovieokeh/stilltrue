@@ -25,6 +25,15 @@
   animation-name: lane-in-reverse;
 }
 
+/* Lane position, pinned to the bottom of the screen like the desktop mini-map under the board. */
+.lanes {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  padding-bottom: calc(var(--space-2) + env(safe-area-inset-bottom));
+  background: linear-gradient(to top, var(--color-sheet) 70%, transparent);
+}
+
 .add {
   display: flex;
   align-items: center;
