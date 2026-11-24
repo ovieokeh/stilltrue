@@ -21,6 +21,8 @@ export interface ProviderInfo {
   envVar: string;
   models: readonly ModelOption[];
   defaultModel: string;
+  /** Used for small, quick help (test ideas, drafts, checks), whatever the chosen review model. */
+  fastModel: string;
 }
 
 export const PROVIDERS: readonly ProviderInfo[] = [
@@ -36,6 +38,7 @@ export const PROVIDERS: readonly ProviderInfo[] = [
       { id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5', note: 'Fastest, cheapest' },
     ],
     defaultModel: 'claude-opus-5-5',
+    fastModel: 'claude-haiku-5-5',
   },
 ];
 

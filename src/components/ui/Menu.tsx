@@ -1,12 +1,19 @@
 'use client';
 
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { cx } from '@/lib/cx';
 import { IconButton } from './IconButton';
 import styles from './Menu.module.css';
 
 export interface MenuItem {
   label: string;
   icon?: ReactNode;
+  /** Quiet text at the end of the row, e.g. a due date. */
+  hint?: string;
+  /** Draws a divider above this item. */
+  divided?: boolean;
+  /** Ends or removes something. */
+  danger?: boolean;
   disabled?: boolean;
   onSelect: () => void;
 }
@@ -66,7 +73,7 @@ export function Menu({ label, icon, items }: MenuProps) {
               type="button"
               role="menuitem"
               disabled={item.disabled}
-              className={styles.item}
+              className={cx(styles.item, item.divided && styles.divided, item.danger && styles.danger)}
               onClick={() => {
                 setOpen(false);
                 item.onSelect();
@@ -74,6 +81,7 @@ export function Menu({ label, icon, items }: MenuProps) {
             >
               {item.icon}
               <span>{item.label}</span>
+              {item.hint ? <span className={styles.hint}>{item.hint}</span> : null}
             </button>
           ))}
         </div>

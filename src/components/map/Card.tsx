@@ -2,7 +2,7 @@
 
 import { useCallback, useLayoutEffect, useRef, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
 import { IconButton } from '@/components/ui/IconButton';
-import { CloseIcon } from '@/components/ui/icons';
+import { CloseIcon, FlaskIcon } from '@/components/ui/icons';
 import { cx } from '@/lib/cx';
 import { LONG_CARD_CHARS, type Box } from '@/lib/map/geometry';
 import type { MapCard } from '@/lib/map/types';
@@ -51,6 +51,10 @@ interface CardProps {
   /** Reports the height the card's text needs, including padding and border. */
   onMeasure: (id: string, height: number) => void;
   onEditing: (id: string, editing: boolean) => void;
+  /** This big assumption is being tested. */
+  testing: boolean;
+  /** Offers "Test this" (big assumptions only); null hides it. */
+  onTest: ((id: string) => void) | null;
   onOpenReviews: (id: string) => void;
   registerTextarea: (id: string, element: HTMLTextAreaElement | null) => void;
   onPointerDown: (id: string, event: PointerEvent) => void;
@@ -82,6 +86,8 @@ export function Card({
   measureKey,
   onMeasure,
   onEditing,
+  testing,
+  onTest,
   onOpenReviews,
   registerTextarea,
   onPointerDown,
@@ -135,6 +141,7 @@ export function Card({
       data-raised={state.source || undefined}
       data-hidden={hidden || undefined}
       data-instant={instant || undefined}
+      data-card-id={card.id}
       inert={hidden}
       style={{
         width,
@@ -156,6 +163,7 @@ export function Card({
           spotlit && styles.spotlit,
           previewed && styles.previewed,
           clamped && styles.clamped,
+          testing && styles.testing,
         )}
         onPointerDown={(event) => onPointerDown(card.id, event)}
         onMouseDown={onMouseDown}
@@ -188,6 +196,18 @@ export function Card({
         {state.hasIn ? <span className={styles.inDot} aria-hidden="true" /> : null}
 
         {reviewCount > 0 ? <ReviewBadge count={reviewCount} onOpen={() => onOpenReviews(card.id)} /> : null}
+
+        {testing ? (
+          <button type="button" className={styles.testingTag} onClick={() => onTest?.(card.id)}>
+            <FlaskIcon size={11} />
+            Testing
+          </button>
+        ) : onTest && card.text.trim() ? (
+          <button type="button" className={styles.testThis} onClick={() => onTest(card.id)}>
+            <FlaskIcon size={11} />
+            Test this
+          </button>
+        ) : null}
 
         {canConnect ? (
           <Port

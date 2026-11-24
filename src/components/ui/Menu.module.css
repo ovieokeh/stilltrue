@@ -9,7 +9,9 @@
   z-index: 50;
   display: flex;
   flex-direction: column;
+  width: max-content;
   min-width: 200px;
+  max-width: calc(100vw - 2 * var(--space-4));
   padding: 6px;
   border: 1px solid var(--color-line);
   border-radius: 10px;
@@ -30,11 +32,39 @@
   color: var(--color-ink);
   font: 400 14px / 1 var(--font-sans);
   text-align: left;
+  white-space: nowrap;
   cursor: pointer;
 }
 
 .item svg {
   color: var(--color-pencil);
+}
+
+.hint {
+  margin-left: auto;
+  padding-left: var(--space-4);
+  color: var(--color-muted);
+  font-size: 12px;
+}
+
+.divided {
+  position: relative;
+  margin-top: 9px;
+}
+
+.divided::before {
+  content: '';
+  position: absolute;
+  top: -5px;
+  right: -6px;
+  left: -6px;
+  height: 1px;
+  background: var(--color-line);
+}
+
+.danger,
+.danger svg {
+  color: var(--color-warn);
 }
 
 .item:disabled {

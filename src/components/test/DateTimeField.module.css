@@ -1,0 +1,268 @@
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.trigger {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-card);
+  color: var(--color-ink);
+  font: 500 14px / 1 var(--font-sans);
+  text-align: left;
+  cursor: pointer;
+}
+
+.trigger svg {
+  flex: none;
+  color: var(--color-pencil);
+}
+
+.empty {
+  color: var(--color-muted);
+  font-weight: 400;
+}
+
+.open,
+.trigger:focus-visible {
+  border-color: var(--color-accent);
+  outline: none;
+  box-shadow: 0 0 0 3px var(--color-accent-soft);
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: 14px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-card);
+}
+
+.body {
+  display: flex;
+  gap: var(--space-3);
+}
+
+/* Calendar (react-day-picker, unstyled, with these classes). */
+.calendar {
+  flex: none;
+}
+
+.months {
+  position: relative;
+}
+
+.caption {
+  display: flex;
+  align-items: center;
+  height: 30px;
+  margin-bottom: 4px;
+}
+
+.captionLabel {
+  font: 600 14px / 1 var(--font-sans);
+}
+
+.nav {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 1;
+  display: flex;
+  gap: 2px;
+}
+
+.navButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-pencil);
+  cursor: pointer;
+}
+
+.navButton:hover:not([aria-disabled='true']) {
+  background: var(--color-hover);
+  color: var(--color-ink);
+}
+
+.navButton[aria-disabled='true'] {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.chevron {
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
+}
+
+.grid {
+  border-collapse: collapse;
+}
+
+.weekday {
+  width: 36px;
+  height: 26px;
+  padding: 0;
+  color: var(--color-muted);
+  font: 500 11px / 1 var(--font-sans);
+}
+
+.day {
+  width: 36px;
+  height: 34px;
+  padding: 0;
+  text-align: center;
+}
+
+.dayButton {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-ink);
+  font: 400 13px / 1 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.dayButton:hover:not(:disabled) {
+  background: var(--color-hover);
+}
+
+.dayButton:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+.today .dayButton {
+  color: var(--color-accent);
+  font-weight: 600;
+}
+
+.selected .dayButton,
+.selected .dayButton:hover {
+  background: var(--color-ink);
+  color: var(--color-on-ink);
+  font-weight: 600;
+}
+
+.disabled .dayButton {
+  color: var(--color-line-stronger);
+  cursor: default;
+}
+
+.outside,
+.hidden {
+  visibility: hidden;
+}
+
+.week,
+.weekdays {
+  display: table-row;
+}
+
+/* Times */
+.times {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 248px;
+  min-width: 72px;
+  padding-left: var(--space-3);
+  overflow-y: auto;
+  border-left: 1px solid var(--color-line);
+  overscroll-behavior: contain;
+}
+
+.time {
+  flex: none;
+  height: 32px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-ink-soft);
+  font: 500 13px / 1 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.time:hover {
+  background: var(--color-hover);
+}
+
+.time[aria-selected='true'] {
+  background: var(--color-ink);
+  color: var(--color-on-ink);
+}
+
+.quick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-line);
+}
+
+.quick button {
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-ink-soft);
+  font: 500 12px / 1 var(--font-sans);
+  cursor: pointer;
+}
+
+.quick button:hover {
+  border-color: var(--color-line-stronger);
+  color: var(--color-ink);
+}
+
+.quick .done {
+  border-color: transparent;
+  background: var(--color-ink);
+  color: var(--color-on-ink);
+}
+
+.grow {
+  flex: 1;
+}
+
+@media (max-width: 420px) {
+  .body {
+    flex-direction: column;
+  }
+
+  .times {
+    flex-direction: row;
+    max-height: none;
+    padding: var(--space-2) 0 0;
+    overflow-x: auto;
+    border-top: 1px solid var(--color-line);
+    border-left: 0;
+  }
+
+  .time {
+    padding: 0 10px;
+  }
+}

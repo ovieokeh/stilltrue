@@ -54,6 +54,10 @@ interface MapBoardProps {
   /** A card to ring briefly. */
   spotlight: string | null;
   onOpenReviews: (cardId: string) => void;
+  /** The big assumption being tested, if any. */
+  testingCardId: string | null;
+  /** Opens the Test panel for a big assumption. */
+  onTest: (cardId: string) => void;
 }
 
 /**
@@ -70,6 +74,8 @@ export function MapBoard({
   reviewCounts,
   spotlight,
   onOpenReviews,
+  testingCardId,
+  onTest,
 }: MapBoardProps) {
   const boardRef = useRef<HTMLDivElement>(null);
   const { registerTextarea, focusCard, requestFocus } = useCardFocus(doc.cards);
@@ -303,6 +309,8 @@ export function MapBoard({
             measureKey={measureKey}
             onMeasure={onMeasure}
             onEditing={onEditing}
+            testing={testingCardId === card.id}
+            onTest={card.col === LAST_COLUMN ? onTest : null}
             onOpenReviews={onOpenReviews}
             registerTextarea={registerTextarea}
             onPointerDown={ix.onCardPointerDown}

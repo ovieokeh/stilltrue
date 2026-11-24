@@ -207,9 +207,6 @@ export function ReviewPanel({
 
         {result && tab !== 'open' ? (
           <div className={styles.group}>
-            {tab === 'applied' ? (
-              <p className={styles.hint}>What you changed with Refine. Undo steps back through any change.</p>
-            ) : null}
             {(tab === 'applied' ? applied : dismissed).map(item)}
             {(tab === 'applied' ? applied : dismissed).length === 0 ? (
               <p className={styles.done}>{tab === 'applied' ? 'Nothing applied yet.' : 'Nothing dismissed.'}</p>

@@ -40,6 +40,11 @@ const LABELS: Record<MapAction['type'], string> = {
   addLink: 'connect cards',
   removeLink: 'remove connection',
   batch: 'change map',
+  startTest: 'start test',
+  addTestEvent: 'log entry',
+  updateTest: 'record result',
+  removeTestEvent: 'remove entry',
+  endTest: 'stop testing',
 };
 
 function groupKey(action: MapAction): string | null {

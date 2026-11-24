@@ -1,3 +1,5 @@
+import type { TestRun } from '../test/types';
+
 export interface MapCard {
   id: string;
   /** Lane index, 0–4. See COLUMNS. */
@@ -19,6 +21,8 @@ export interface MapDoc {
   title: string;
   cards: MapCard[];
   links: MapLink[];
+  /** Tests of big assumptions. Optional so older saves and exports still load. */
+  tests?: TestRun[];
 }
 
 export interface Point {

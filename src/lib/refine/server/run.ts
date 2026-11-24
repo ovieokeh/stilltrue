@@ -2,6 +2,7 @@ import { providerInfo, type ProviderId } from '../catalog';
 import { RefineError } from '../errors';
 import { toReviews } from '../normalize';
 import { describeMap, describePast, REFINE_SYSTEM_PROMPT } from '../prompt';
+import { RefineOutputSchema } from '../schema';
 import type { RefineRequest, RefineResult } from '../types';
 import { anthropicProvider } from './anthropic';
 import type { RefineProvider } from './provider';
@@ -10,7 +11,7 @@ const PROVIDERS: Record<ProviderId, RefineProvider> = {
   anthropic: anthropicProvider,
 };
 
-function adapterFor(provider: string) {
+export function adapterFor(provider: string) {
   const info = providerInfo(provider);
   const adapter = info ? PROVIDERS[info.id] : undefined;
   if (!info || !adapter) throw new RefineError('invalid_request', `Unknown provider “${provider}”.`);
@@ -35,6 +36,8 @@ export async function runRefine({ provider, model, apiKey, doc, past = [] }: Ref
     system: REFINE_SYSTEM_PROMPT,
     prompt: `Review this map.\n\n${text}${history ? `\n\n${history}` : ''}`,
     model,
+    schema: RefineOutputSchema,
+    effort: 'medium',
     apiKey: apiKey?.trim() || undefined,
   });
 

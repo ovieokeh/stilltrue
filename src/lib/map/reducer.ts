@@ -1,6 +1,15 @@
+import type { TestEntry, TestEvent, TestRun } from '../test/types';
 import type { MapDoc } from './types';
 
+export type TestAction =
+  | { type: 'startTest'; run: TestRun }
+  | { type: 'addTestEvent'; runId: string; event: TestEvent }
+  | { type: 'updateTest'; runId: string; testId: string; patch: Partial<Pick<TestEntry, 'result' | 'skipped'>> }
+  | { type: 'removeTestEvent'; runId: string; eventId: string }
+  | { type: 'endTest'; runId: string; at: string };
+
 export type MapAction =
+  | TestAction
   | { type: 'replace'; doc: MapDoc }
   | { type: 'setTitle'; title: string }
   | { type: 'addCard'; id: string; col: number; text?: string; link?: { id: string; from: string } }
@@ -20,8 +29,43 @@ export function canLink(doc: MapDoc, from: string, to: string): boolean {
   return !doc.links.some((link) => link.from === from && link.to === to);
 }
 
+function updateRun(doc: MapDoc, runId: string, change: (run: TestRun) => TestRun): MapDoc {
+  if (!doc.tests?.some((run) => run.id === runId)) return doc;
+  return { ...doc, tests: doc.tests.map((run) => (run.id === runId ? change(run) : run)) };
+}
+
 export function mapReducer(doc: MapDoc, action: MapAction): MapDoc {
   switch (action.type) {
+    case 'startTest':
+      // One run at a time: starting a new one ends any other.
+      return {
+        ...doc,
+        tests: [
+          ...(doc.tests ?? []).map((run) => (run.endedAt ? run : { ...run, endedAt: action.run.startedAt })),
+          action.run,
+        ],
+      };
+
+    case 'addTestEvent':
+      return updateRun(doc, action.runId, (run) => ({ ...run, events: [...run.events, action.event] }));
+
+    case 'updateTest':
+      return updateRun(doc, action.runId, (run) => ({
+        ...run,
+        events: run.events.map((event) =>
+          event.id === action.testId && event.type === 'test' ? { ...event, ...action.patch } : event,
+        ),
+      }));
+
+    case 'removeTestEvent':
+      return updateRun(doc, action.runId, (run) => ({
+        ...run,
+        events: run.events.filter((event) => event.id !== action.eventId),
+      }));
+
+    case 'endTest':
+      return updateRun(doc, action.runId, (run) => ({ ...run, endedAt: action.at }));
+
     case 'replace':
       return action.doc;
 

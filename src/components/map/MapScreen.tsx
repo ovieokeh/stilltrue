@@ -4,12 +4,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AiSettingsDialog } from '@/components/refine/AiSettingsDialog';
 import { RefineButton } from '@/components/refine/RefineButton';
 import { ReviewPanel } from '@/components/refine/ReviewPanel';
+import { TestButton } from '@/components/test/TestButton';
+import { TestPanel } from '@/components/test/TestPanel';
+import { isCheckInDue } from '@/lib/test/logic';
+import { useTests } from '@/lib/test/useTests';
 import { SiteHeader } from '@/components/site/SiteHeader';
 import { Sheet } from '@/components/ui/Sheet';
 import { Toast } from '@/components/ui/Toast';
 import { cx } from '@/lib/cx';
 import { COLUMNS } from '@/lib/map/columns';
-import { boardMetrics, PHONE_MAX_WIDTH, windowStartFor } from '@/lib/map/geometry';
+import { boardMetrics, lineage, PHONE_MAX_WIDTH, windowStartFor } from '@/lib/map/geometry';
 import type { HistoryMeta } from '@/lib/map/history';
 import type { MapAction } from '@/lib/map/reducer';
 import { useMapDoc, type HistoryListener } from '@/lib/map/useMapDoc';
@@ -62,9 +66,14 @@ export function MapScreen() {
     onHistory: (kind, meta) => historyListener.current?.(kind, meta),
   });
   const refine = useRefine(doc, dispatch, { ready, persist: !isExample });
+  const tests = useTests(doc, dispatch);
   const [areaRef, areaWidth] = useElementWidth<HTMLDivElement>();
   const [windowStart, setWindowStart] = useState(0);
-  const [panelOpen, setPanelOpen] = useState(false);
+  // The right-hand panel: Refine or Test. Opening one closes the other.
+  const [panel, setPanel] = useState<'refine' | 'test' | null>(null);
+  const [testStartCard, setTestStartCard] = useState<string | null>(null);
+  const panelOpen = panel === 'refine';
+  const setPanelOpen = useCallback((open: boolean) => setPanel(open ? 'refine' : null), []);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [panelFocus, setPanelFocus] = useState<string | null>(null);
   const [spotlight, setSpotlight] = useState<string | null>(null);
@@ -136,7 +145,20 @@ export function MapScreen() {
     () => (previewId ? (refine.open.find((r) => r.id === previewId) ?? null) : null),
     [previewId, refine.open],
   );
-  const boardPreview = useMemo(() => (previewReview ? toBoardPreview(previewReview) : null), [previewReview]);
+  // Or, from the Test panel: an assumption and the chain it holds up.
+  const [testPreviewId, setTestPreviewId] = useState<string | null>(null);
+  const boardPreview = useMemo((): BoardPreview | null => {
+    if (previewReview) return toBoardPreview(previewReview);
+    if (!testPreviewId || panel !== 'test') return null;
+    return { cardIds: [...lineage(doc.links, testPreviewId).cards], link: null, newCard: null, rewrite: null };
+  }, [doc.links, panel, previewReview, testPreviewId]);
+
+  useEffect(() => {
+    const col = doc.cards.find((c) => c.id === testPreviewId)?.col;
+    if (col !== undefined) showLane(col);
+    // Only when the previewed card changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [testPreviewId]);
 
   useEffect(() => {
     if (!previewReview) return;
@@ -164,10 +186,33 @@ export function MapScreen() {
     if (!refine.result && refine.status !== 'running') void refine.run();
   };
 
-  const openReviewsFor = useCallback((cardId: string) => {
-    setPanelFocus(cardId);
-    setPanelOpen(true);
+  const openReviewsFor = useCallback(
+    (cardId: string) => {
+      setPanelFocus(cardId);
+      setPanelOpen(true);
+    },
+    [setPanelOpen],
+  );
+
+  const openTest = useCallback((cardId: string | null) => {
+    setPreviewId(null);
+    setTestStartCard(cardId);
+    setPanel('test');
   }, []);
+
+  /** After a test wraps up: close the panel and put the cursor in the card to rewrite it. */
+  const editCard = useCallback(
+    (cardId: string) => {
+      setPanel(null);
+      showCard(cardId);
+      window.setTimeout(() => {
+        document.querySelector<HTMLTextAreaElement>(`[data-card-id="${CSS.escape(cardId)}"] textarea`)?.focus();
+      }, 350);
+    },
+    [showCard],
+  );
+
+  const checkInDue = !!tests.run && isCheckInDue(tests.run);
 
   const applyReview = useCallback(
     (review: Review) => {
@@ -183,7 +228,7 @@ export function MapScreen() {
     ) : null;
 
   return (
-    <div className={cx(styles.screen, panelOpen && styles.withPanel)}>
+    <div className={cx(styles.screen, panel && styles.withPanel)}>
       <SiteHeader
         actions={
           <>
@@ -194,6 +239,13 @@ export function MapScreen() {
                 count={refine.open.length}
                 expanded={panelOpen}
                 onClick={() => (panelOpen ? setPanelOpen(false) : openRefine())}
+              />
+            ) : null}
+            {ready ? (
+              <TestButton
+                due={checkInDue}
+                expanded={panel === 'test'}
+                onClick={() => (panel === 'test' ? setPanel(null) : openTest(null))}
               />
             ) : null}
             {ready ? (
@@ -225,6 +277,8 @@ export function MapScreen() {
               reviewCounts={reviewCounts}
               spotlight={spotlight}
               onOpenReviews={openReviewsFor}
+              testingCardId={tests.run?.cardId ?? null}
+              onTest={openTest}
             />
           ) : metrics ? (
             <Sheet className={styles.sheet} style={{ paddingInline: SHEET_PADDING_X }}>
@@ -237,6 +291,8 @@ export function MapScreen() {
                 reviewCounts={reviewCounts}
                 spotlight={spotlight}
                 onOpenReviews={openReviewsFor}
+                testingCardId={tests.run?.cardId ?? null}
+                onTest={openTest}
               />
             </Sheet>
           ) : null}
@@ -258,6 +314,18 @@ export function MapScreen() {
             setPreviewId(null);
             setPanelOpen(false);
           }}
+        />
+      ) : null}
+      {panel === 'test' ? (
+        <TestPanel
+          key={testStartCard ?? 'test'}
+          doc={doc}
+          tests={tests}
+          startCardId={testStartCard}
+          onShowCard={showCard}
+          onEditCard={editCard}
+          onPreview={isPhone ? null : setTestPreviewId}
+          onClose={() => setPanel(null)}
         />
       ) : null}
       {settingsOpen ? <AiSettingsDialog onClose={() => setSettingsOpen(false)} /> : null}

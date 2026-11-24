@@ -1,3 +1,4 @@
+import { cleanRuns } from '../test/validate';
 import { COLUMNS } from './columns';
 import type { MapCard, MapDoc, MapLink } from './types';
 
@@ -42,7 +43,8 @@ function clean(doc: MapDoc): MapDoc {
   const links = doc.links
     .filter((link) => ids.has(link.from) && ids.has(link.to))
     .map(({ id, from, to }) => ({ id, from, to }));
-  return { version: 1, title: doc.title, cards, links };
+  const tests = cleanRuns(doc.tests, ids);
+  return { version: 1, title: doc.title, cards, links, ...(tests.length ? { tests } : {}) };
 }
 
 /** The saved map, or null if there is none or it can't be read. */

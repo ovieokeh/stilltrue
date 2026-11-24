@@ -2,7 +2,7 @@
 
 import { useCallback, useLayoutEffect, useRef } from 'react';
 import { IconButton } from '@/components/ui/IconButton';
-import { CloseIcon, PlusIcon } from '@/components/ui/icons';
+import { CloseIcon, FlaskIcon, PlusIcon } from '@/components/ui/icons';
 import { cx } from '@/lib/cx';
 import { LONG_CARD_CHARS } from '@/lib/map/geometry';
 import type { MapCard } from '@/lib/map/types';
@@ -24,6 +24,10 @@ interface PhoneCardProps {
   tone: PhoneCardTone;
   reviewCount: number;
   spotlit: boolean;
+  /** This big assumption is being tested. */
+  testing: boolean;
+  /** Offers "Test this" (big assumptions only); null hides it. */
+  onTest: ((id: string) => void) | null;
   onOpenReviews: (id: string) => void;
   registerTextarea: (id: string, element: HTMLTextAreaElement | null) => void;
   onText: (id: string, text: string) => void;
@@ -48,6 +52,8 @@ export function PhoneCard({
   tone,
   reviewCount,
   spotlit,
+  testing,
+  onTest,
   onOpenReviews,
   registerTextarea,
   onText,
@@ -110,6 +116,16 @@ export function PhoneCard({
           <span className={styles.longHint} title="Long cards often hold two ideas. Consider splitting this one.">
             Long
           </span>
+        ) : null}
+        {onTest && (testing || card.text.trim()) ? (
+          <button
+            type="button"
+            className={cx(styles.test, testing && styles.testing)}
+            onClick={() => onTest(card.id)}
+          >
+            <FlaskIcon size={12} />
+            {testing ? 'Testing' : 'Test this'}
+          </button>
         ) : null}
         <span className={styles.spacer} />
         {outCount > 0 && nextLabel ? (

@@ -4,7 +4,6 @@ import { join } from 'node:path';
 import Anthropic from '@anthropic-ai/sdk';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { RefineError } from '../errors';
-import { RefineOutputSchema } from '../schema';
 import type { GenerateArgs, GenerateResult, RefineProvider } from './provider';
 
 /** Models with a server-side fallback when a safety classifier declines a request. */
@@ -81,27 +80,27 @@ export const anthropicProvider: RefineProvider = {
     }
   },
 
-  async generate({ system, prompt, model, apiKey }: GenerateArgs): Promise<GenerateResult> {
+  async generate<T>({ system, prompt, model, schema, effort, maxTokens = 16000, apiKey }: GenerateArgs<T>): Promise<GenerateResult<T>> {
     try {
       const client = createClient(apiKey);
       const fallback = FALLBACK_MODELS.has(model);
 
       const response = await client.beta.messages.parse({
         model,
-        max_tokens: 16000,
+        max_tokens: maxTokens,
         ...(fallback ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const } : {}),
-        output_config: { effort: 'medium', format: betaZodOutputFormat(RefineOutputSchema) },
+        output_config: { ...(effort ? { effort } : {}), format: betaZodOutputFormat(schema) },
         system,
         messages: [{ role: 'user', content: prompt }],
       });
 
       if (response.stop_reason === 'refusal') {
-        throw new RefineError('refused', 'The model declined to review this map.');
+        throw new RefineError('refused', 'The model declined this request.');
       }
       if (response.stop_reason === 'max_tokens' || !response.parsed_output) {
-        throw new RefineError('incomplete', 'The review came back incomplete. Try again.');
+        throw new RefineError('incomplete', 'The answer came back incomplete. Try again.');
       }
-      return { output: response.parsed_output, model: response.model };
+      return { output: response.parsed_output as T, model: response.model };
     } catch (error) {
       throw toRefineError(error);
     }

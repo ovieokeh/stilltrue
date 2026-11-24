@@ -26,6 +26,10 @@ interface PhoneMapProps {
   /** A card to show and ring briefly; the view switches to its lane. */
   spotlight: string | null;
   onOpenReviews: (cardId: string) => void;
+  /** The big assumption being tested, if any. */
+  testingCardId: string | null;
+  /** Opens the Test panel for a big assumption. */
+  onTest: (cardId: string) => void;
 }
 
 /**
@@ -34,7 +38,7 @@ interface PhoneMapProps {
  * Chips on a card trace its chain into the neighboring lane.
  * The "+" opens a sheet for linking to cards in the next lane.
  */
-export function PhoneMap({ doc, dispatch, reviewCounts, spotlight, onOpenReviews }: PhoneMapProps) {
+export function PhoneMap({ doc, dispatch, reviewCounts, spotlight, onOpenReviews, testingCardId, onTest }: PhoneMapProps) {
   const [lane, setLane] = useState(0);
   const [direction, setDirection] = useState<1 | -1>(1);
   const [trace, setTrace] = useState<string | null>(null);
@@ -147,6 +151,8 @@ export function PhoneMap({ doc, dispatch, reviewCounts, spotlight, onOpenReviews
                 tone={toneFor(id)}
                 reviewCount={reviewCounts.get(id) ?? 0}
                 spotlit={spotlight === id}
+                testing={testingCardId === id}
+                onTest={lane === COLUMNS.length - 1 ? onTest : null}
                 onOpenReviews={onOpenReviews}
                 registerTextarea={registerTextarea}
                 onText={(cardId, text) => dispatch({ type: 'setText', id: cardId, text })}

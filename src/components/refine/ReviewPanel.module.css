@@ -74,12 +74,6 @@
   color: var(--color-muted);
 }
 
-.hint {
-  margin: 0 0 var(--space-1);
-  color: var(--color-pencil);
-  font: 400 13px / 1.5 var(--font-sans);
-}
-
 .body {
   display: flex;
   flex: 1;

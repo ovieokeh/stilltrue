@@ -76,6 +76,29 @@
   font: 500 11px / 20px var(--font-sans);
 }
 
+/* "Test this" / "Testing", with a 44px-tall touch target. */
+.test {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 44px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: var(--color-pencil);
+  font: 500 12px / 1 var(--font-sans);
+  cursor: pointer;
+}
+
+.test svg {
+  color: var(--color-accent);
+}
+
+.testing {
+  color: var(--color-accent);
+  font-weight: 600;
+}
+
 /* 44px touch target around a 28px pill. */
 .chip {
   display: inline-flex;
