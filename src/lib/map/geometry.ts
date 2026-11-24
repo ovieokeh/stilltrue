@@ -3,9 +3,12 @@ import type { MapCard, MapLink, Point } from './types';
 
 const LANE_COUNT = COLUMNS.length;
 
-/** Fixed board metrics in CSS px. Card width is fluid; see fitLanes. */
+/** Board metrics in CSS px. Card width is fluid (see fitLanes); card height follows its text. */
 export const BOARD = {
-  cardHeight: 108,
+  /** A one- or two-line card. */
+  minCardHeight: 68,
+  /** About eight lines. Taller text is faded at the bottom until the card is being edited. */
+  maxCardHeight: 200,
   rowGap: 14,
   /** Space above the first card, for lane headers. */
   top: 56,
@@ -19,13 +22,19 @@ export const BOARD = {
   railInset: 16,
 } as const;
 
+/** Card text longer than this gets a quiet "consider splitting" hint. */
+export const LONG_CARD_CHARS = 160;
+
 /** Below this content width the map switches to the one-lane phone view. */
 export const PHONE_MAX_WIDTH = 640;
 
-const ROW = BOARD.cardHeight + BOARD.rowGap;
 const RAIL_SPACE = BOARD.railWidth + BOARD.railInset;
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+
+/** Displayed height of each card, by id. Cards not yet measured use the minimum. */
+export type Heights = ReadonlyMap<string, number>;
+export const heightOf = (heights: Heights, id: string) => heights.get(id) ?? BOARD.minCardHeight;
 
 /**
  * The board shows a window of adjacent lanes.
@@ -85,6 +94,8 @@ export function windowStartFor(m: BoardMetrics, col: number): number {
 export interface Box {
   x: number;
   y: number;
+  /** Displayed height. */
+  h: number;
   col: number;
 }
 
@@ -100,8 +111,6 @@ export interface DragState {
   target: number;
 }
 
-export const slotY = (index: number) => BOARD.top + index * ROW;
-
 /** Card ids in a lane, top to bottom. */
 export function columnIds(cards: readonly MapCard[], col: number): string[] {
   return cards
@@ -110,8 +119,20 @@ export function columnIds(cards: readonly MapCard[], col: number): string[] {
     .map((card) => card.id);
 }
 
-export function laneCounts(cards: readonly MapCard[]): number[] {
-  return COLUMNS.map((_, col) => cards.filter((card) => card.col === col).length);
+/** Where a stack of cards would sit, top to bottom: each card's y. */
+function stackYs(ids: readonly string[], heights: Heights): number[] {
+  const ys: number[] = [];
+  let y = BOARD.top;
+  for (const id of ids) {
+    ys.push(y);
+    y += heightOf(heights, id) + BOARD.rowGap;
+  }
+  return ys;
+}
+
+/** The y just below a lane's last card (where its "add" button sits). */
+export function laneBottom(cards: readonly MapCard[], col: number, heights: Heights): number {
+  return columnIds(cards, col).reduce<number>((y, id) => y + heightOf(heights, id) + BOARD.rowGap, BOARD.top);
 }
 
 /**
@@ -123,6 +144,7 @@ export function computeLayout(
   cards: readonly MapCard[],
   drag: DragState | null,
   m: BoardMetrics,
+  heights: Heights,
 ): Record<string, Box> {
   const layout: Record<string, Box> = {};
 
@@ -132,8 +154,9 @@ export function computeLayout(
       ids = ids.filter((id) => id !== drag.id);
       ids.splice(drag.target, 0, drag.id);
     }
+    const ys = stackYs(ids, heights);
     ids.forEach((id, index) => {
-      layout[id] = { x: laneX(m, col), y: slotY(index), col };
+      layout[id] = { x: laneX(m, col), y: ys[index], h: heightOf(heights, id), col };
     });
   });
 
@@ -146,21 +169,30 @@ export function computeLayout(
   return layout;
 }
 
-export function boardHeight(cards: readonly MapCard[]): number {
-  const rows = Math.max(1, ...laneCounts(cards));
-  return BOARD.top + rows * ROW + BOARD.addHeight + BOARD.bottomPad;
+export function boardHeight(cards: readonly MapCard[], heights: Heights): number {
+  const tallest = Math.max(...COLUMNS.map((_, col) => laneBottom(cards, col, heights)));
+  return tallest + BOARD.addHeight + BOARD.bottomPad;
 }
 
-/** The slot a card would land in, given its current y. */
-export function slotIndex(y: number, count: number): number {
-  return clamp(Math.round((y - BOARD.top) / ROW), 0, Math.max(0, count - 1));
+/**
+ * The slot a dragged card would drop into: before the first lane-mate
+ * whose middle is below the dragged card's middle.
+ */
+export function dropIndex(
+  cards: readonly MapCard[],
+  col: number,
+  draggedId: string,
+  draggedMiddleY: number,
+  heights: Heights,
+): number {
+  const others = columnIds(cards, col).filter((id) => id !== draggedId);
+  const ys = stackYs(others, heights);
+  const index = others.findIndex((id, i) => draggedMiddleY < ys[i] + heightOf(heights, id) / 2);
+  return index === -1 ? others.length : index;
 }
 
-export const outPort = (box: Box, m: BoardMetrics): Point => ({
-  x: box.x + m.cardWidth,
-  y: box.y + BOARD.cardHeight / 2,
-});
-export const inPort = (box: Box): Point => ({ x: box.x, y: box.y + BOARD.cardHeight / 2 });
+export const outPort = (box: Box, m: BoardMetrics): Point => ({ x: box.x + m.cardWidth, y: box.y + box.h / 2 });
+export const inPort = (box: Box): Point => ({ x: box.x, y: box.y + box.h / 2 });
 export const midpoint = (a: Point, b: Point): Point => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
 
 /** A horizontal S-curve between two points. */
@@ -180,7 +212,7 @@ export function cardAt(
     const box = layout[id];
     if (!box) continue;
     const inX = point.x >= box.x - 16 && point.x <= box.x + cardWidth + 16;
-    const inY = point.y >= box.y - 8 && point.y <= box.y + BOARD.cardHeight + 8;
+    const inY = point.y >= box.y - 8 && point.y <= box.y + box.h + 8;
     if (inX && inY) return id;
   }
   return null;

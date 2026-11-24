@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { REVIEW_KINDS } from './types';
+export { MAX_PAST_REVIEWS } from './types';
 
 export const LANE_KEYS = ['goal', 'instead', 'worries', 'commitments', 'assumptions'] as const;
 
@@ -37,3 +38,14 @@ export const RefineOutputSchema = z.object({
 });
 
 export type RefineOutput = z.infer<typeof RefineOutputSchema>;
+
+/** Validates past suggestions sent by the client (see PastReview). */
+export const PastReviewSchema = z.object({
+  kind: z.enum(REVIEW_KINDS),
+  status: z.enum(['applied', 'dismissed']),
+  cardId: z.string().nullable(),
+  issue: z.string().max(2000),
+  rewrite: z.string().max(4000).nullable(),
+  link: z.object({ from: z.string(), to: z.string() }).nullable(),
+  newCard: z.object({ col: z.number().int(), text: z.string().max(4000), linkFrom: z.string().nullable() }).nullable(),
+});

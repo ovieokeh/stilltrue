@@ -36,7 +36,7 @@
 .source {
   margin: 0 var(--space-1) var(--space-4);
   color: var(--color-pencil);
-  font: italic 400 16px / 1.4 var(--font-serif);
+  font: 400 var(--text-sm) / var(--leading-body) var(--font-sans);
 }
 
 .to {
@@ -45,7 +45,8 @@
   gap: 10px;
   margin: 0 var(--space-1) 6px;
   color: var(--color-ink);
-  font: 500 19px / 1.2 var(--font-serif);
+  font: 600 var(--text-md) / var(--leading-tight) var(--font-sans);
+  letter-spacing: var(--tracking-tight);
 }
 
 .to svg {
@@ -65,7 +66,7 @@
   min-height: 52px;
   padding: var(--space-3) var(--space-1);
   border-top: 1px solid var(--color-line);
-  font: 400 16px / 1.38 var(--font-serif);
+  font: 400 var(--text-sm) / var(--leading-body) var(--font-sans);
   cursor: pointer;
 }
 
@@ -87,7 +88,7 @@
   border-top: 1px solid var(--color-line);
   background: transparent;
   color: var(--color-muted);
-  font: italic 400 16px / 1 var(--font-serif);
+  font: 400 var(--text-sm) / 1 var(--font-sans);
   text-align: left;
   cursor: pointer;
 }

@@ -16,10 +16,12 @@ import {
   cardAt,
   columnIds,
   computeLayout,
+  dropIndex,
+  heightOf,
   isLaneVisible,
   outPort,
-  slotIndex,
   type BoardMetrics,
+  type Heights,
   type DragState,
 } from '@/lib/map/geometry';
 import type { MapAction } from '@/lib/map/reducer';
@@ -50,6 +52,7 @@ interface Options {
   doc: MapDoc;
   dispatch: Dispatch<MapAction>;
   metrics: BoardMetrics;
+  heights: Heights;
   boardRef: RefObject<HTMLDivElement | null>;
   focusCard: (id: string) => void;
   addCard: (col: number, linkFrom?: string) => void;
@@ -72,7 +75,7 @@ const isInsideButton = (target: EventTarget | null) =>
  * 2. Window pointermove turns it into a drag once it passes the threshold.
  * 3. Window pointerup commits it: reorder, link, or (if it never moved) click.
  */
-export function useBoardInteractions({ doc, dispatch, metrics, boardRef, focusCard, addCard }: Options) {
+export function useBoardInteractions({ doc, dispatch, metrics, heights, boardRef, focusCard, addCard }: Options) {
   const [drag, setDrag] = useState<DragState | null>(null);
   const [wire, setWire] = useState<WireState | null>(null);
   const [hover, setHover] = useState<string | null>(null);
@@ -82,13 +85,15 @@ export function useBoardInteractions({ doc, dispatch, metrics, boardRef, focusCa
   const pending = useRef<Pending | null>(null);
   const docRef = useRef(doc);
   const metricsRef = useRef(metrics);
+  const heightsRef = useRef(heights);
   const dragRef = useRef<DragState | null>(null);
   const wireRef = useRef<WireState | null>(null);
 
   useLayoutEffect(() => {
     docRef.current = doc;
     metricsRef.current = metrics;
-  }, [doc, metrics]);
+    heightsRef.current = heights;
+  }, [doc, metrics, heights]);
 
   const updateDrag = useCallback((next: DragState | null) => {
     dragRef.current = next;
@@ -129,14 +134,15 @@ export function useBoardInteractions({ doc, dispatch, metrics, boardRef, focusCa
 
       const cards = docRef.current.cards;
       if (gesture.kind === 'card') {
-        const count = columnIds(cards, gesture.col).length;
+        const heights = heightsRef.current;
+        const middle = gesture.originY + dy + heightOf(heights, gesture.id) / 2;
         updateDrag({
           id: gesture.id,
           col: gesture.col,
           originY: gesture.originY,
           dx,
           dy,
-          target: slotIndex(gesture.originY + dy, count),
+          target: dropIndex(cards, gesture.col, gesture.id, middle, heights),
         });
         return;
       }
@@ -145,7 +151,7 @@ export function useBoardInteractions({ doc, dispatch, metrics, boardRef, focusCa
       const m = metricsRef.current;
       const targetCol = gesture.col + 1;
       const over = isLaneVisible(m, targetCol)
-        ? cardAt(point, columnIds(cards, targetCol), computeLayout(cards, null, m), m.cardWidth)
+        ? cardAt(point, columnIds(cards, targetCol), computeLayout(cards, null, m, heightsRef.current), m.cardWidth)
         : null;
       updateWire({ from: gesture.id, fromCol: gesture.col, point, over, live: true });
     };
@@ -207,7 +213,7 @@ export function useBoardInteractions({ doc, dispatch, metrics, boardRef, focusCa
     (id: string, event: ReactPointerEvent) => {
       if (event.button !== 0) return;
       if (isFocusedTextarea(event.target) || isInsideButton(event.target)) return;
-      const box = computeLayout(docRef.current.cards, null, metricsRef.current)[id];
+      const box = computeLayout(docRef.current.cards, null, metricsRef.current, heightsRef.current)[id];
       if (!box) return;
       pending.current = {
         kind: 'card',
@@ -235,7 +241,7 @@ export function useBoardInteractions({ doc, dispatch, metrics, boardRef, focusCa
       event.stopPropagation();
       event.preventDefault();
       const m = metricsRef.current;
-      const box = computeLayout(docRef.current.cards, null, m)[id];
+      const box = computeLayout(docRef.current.cards, null, m, heightsRef.current)[id];
       if (!box) return;
       pending.current = {
         kind: 'wire',

@@ -1,10 +1,10 @@
 'use client';
 
-import type { KeyboardEvent, MouseEvent, PointerEvent } from 'react';
+import { useCallback, useLayoutEffect, useRef, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
 import { IconButton } from '@/components/ui/IconButton';
 import { CloseIcon } from '@/components/ui/icons';
 import { cx } from '@/lib/cx';
-import { BOARD, type Box } from '@/lib/map/geometry';
+import { LONG_CARD_CHARS, type Box } from '@/lib/map/geometry';
 import type { MapCard } from '@/lib/map/types';
 import { Port } from './Port';
 import { ReviewBadge } from './ReviewBadge';
@@ -42,6 +42,15 @@ interface CardProps {
   previewed: boolean;
   /** Suggested replacement text, shown over the card while previewing. */
   previewText: string | null;
+  /** Text is taller than the card's capped height (faded at the bottom). */
+  clamped: boolean;
+  /** Skip the move animation (first layout). */
+  instant: boolean;
+  /** Changes when text could reflow for another reason (e.g. fonts finished loading). */
+  measureKey: number;
+  /** Reports the height the card's text needs, including padding and border. */
+  onMeasure: (id: string, height: number) => void;
+  onEditing: (id: string, editing: boolean) => void;
   onOpenReviews: (id: string) => void;
   registerTextarea: (id: string, element: HTMLTextAreaElement | null) => void;
   onPointerDown: (id: string, event: PointerEvent) => void;
@@ -68,6 +77,11 @@ export function Card({
   spotlit,
   previewed,
   previewText,
+  clamped,
+  instant,
+  measureKey,
+  onMeasure,
+  onEditing,
   onOpenReviews,
   registerTextarea,
   onPointerDown,
@@ -79,6 +93,33 @@ export function Card({
   onRemove,
   onNudge,
 }: CardProps) {
+  const textarea = useRef<HTMLTextAreaElement | null>(null);
+
+  const setTextarea = useCallback(
+    (element: HTMLTextAreaElement | null) => {
+      textarea.current = element;
+      registerTextarea(card.id, element);
+    },
+    [card.id, registerTextarea],
+  );
+
+  const preview = useRef<HTMLDivElement | null>(null);
+
+  // Measure the text's natural height whenever it could change.
+  // While a rewrite is previewed, the card also grows to show the proposed text.
+  useLayoutEffect(() => {
+    const element = textarea.current;
+    if (!element) return;
+    const previous = element.style.height;
+    element.style.height = '0px';
+    let needed = element.scrollHeight + 2; // + top and bottom border
+    element.style.height = previous;
+    if (preview.current) needed = Math.max(needed, preview.current.scrollHeight + 2);
+    onMeasure(card.id, needed);
+  }, [card.id, card.text, previewText, width, measureKey, onMeasure]);
+
+  const isLong = card.text.trim().length > LONG_CARD_CHARS;
+
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (!event.altKey) return;
     if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
@@ -93,10 +134,11 @@ export function Card({
       data-dragging={state.dragging || undefined}
       data-raised={state.source || undefined}
       data-hidden={hidden || undefined}
+      data-instant={instant || undefined}
       inert={hidden}
       style={{
         width,
-        height: BOARD.cardHeight,
+        height: box.h,
         transform: `translate(${box.x}px, ${box.y}px)`,
       }}
       onPointerEnter={() => onHover(card.id, true)}
@@ -113,12 +155,13 @@ export function Card({
           state.dimmed && styles.dimmed,
           spotlit && styles.spotlit,
           previewed && styles.previewed,
+          clamped && styles.clamped,
         )}
         onPointerDown={(event) => onPointerDown(card.id, event)}
         onMouseDown={onMouseDown}
       >
         <textarea
-          ref={(element) => registerTextarea(card.id, element)}
+          ref={setTextarea}
           className={styles.text}
           value={card.text}
           placeholder={placeholder}
@@ -126,10 +169,18 @@ export function Card({
           aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
           onChange={(event) => onTextChange(card.id, event.target.value)}
           onKeyDown={handleKeyDown}
+          onFocus={() => onEditing(card.id, true)}
+          onBlur={() => onEditing(card.id, false)}
         />
 
+        {isLong ? (
+          <span className={styles.longHint} title="Long cards often hold two ideas. Consider splitting this one.">
+            Long
+          </span>
+        ) : null}
+
         {previewText ? (
-          <div className={styles.previewText} aria-hidden="true">
+          <div ref={preview} className={styles.previewText} aria-hidden="true">
             {previewText}
           </div>
         ) : null}

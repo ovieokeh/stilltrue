@@ -6,6 +6,7 @@
   z-index: 10;
   transition:
     transform var(--dur) var(--ease-out),
+    height var(--dur) var(--ease-out),
     opacity var(--dur) ease;
 }
 
@@ -21,6 +22,32 @@
 .slot[data-dragging] {
   z-index: 30;
   transition: none;
+}
+
+.slot[data-instant] {
+  transition: none;
+}
+
+/* Text taller than the capped card fades out at the bottom until you edit it. */
+.clamped:not(:focus-within) .text,
+.clamped .previewText {
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 32px), transparent calc(100% - 6px));
+}
+
+.longHint {
+  position: absolute;
+  right: 10px;
+  bottom: -9px;
+  z-index: 3;
+  height: 18px;
+  padding: 0 7px;
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--color-card);
+  color: var(--color-pencil);
+  font: 500 10px / 16px var(--font-sans);
+  letter-spacing: 0.02em;
+  cursor: help;
 }
 
 .card {
@@ -88,7 +115,7 @@
   border-radius: inherit;
   background: var(--color-card);
   color: var(--color-accent);
-  font: 400 var(--text-sm) / 1.38 var(--font-serif);
+  font: 400 var(--text-sm) / var(--leading-body) var(--font-sans);
   overflow: hidden;
   pointer-events: none;
 }
@@ -117,7 +144,7 @@
   border: 0;
   background: transparent;
   color: var(--color-ink);
-  font: 400 var(--text-sm) / 1.38 var(--font-serif);
+  font: 400 var(--text-sm) / var(--leading-body) var(--font-sans);
   resize: none;
   overflow: hidden;
   outline: none;
@@ -126,7 +153,6 @@
 
 .text::placeholder {
   color: var(--color-muted);
-  font-style: italic;
 }
 
 /* A half circle on the card's outer edge, as if the dot sat behind the card. */

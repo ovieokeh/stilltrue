@@ -7,7 +7,7 @@ import type { HistoryListener, MapDispatch } from '../map/useMapDoc';
 import type { MapAction } from '../map/reducer';
 import type { MapDoc } from '../map/types';
 import { loadAiSettings } from './settings';
-import type { RefineErrorInfo, RefineResult, Review, ReviewStatus } from './types';
+import { MAX_PAST_REVIEWS, type PastReview, type RefineErrorInfo, type RefineResult, type Review, type ReviewStatus } from './types';
 
 const STORAGE_KEY = 'immunity-map:review:v1';
 
@@ -44,6 +44,27 @@ function isCurrent(review: Review, doc: MapDoc): boolean {
     if (doc.links.some((l) => l.from === from && l.to === to)) return false;
   }
   return true;
+}
+
+const isResolved = (review: Review) => review.status !== 'open';
+const byRecent = (a: Review, b: Review) => (b.resolvedAt ?? '').localeCompare(a.resolvedAt ?? '');
+
+/** Most recently applied or dismissed suggestions, kept across runs. */
+function resolvedOf(result: RefineResult | null): Review[] {
+  return (result?.reviews ?? []).filter(isResolved).sort(byRecent).slice(0, MAX_PAST_REVIEWS);
+}
+
+/** What the next review should know about, so it doesn't repeat itself. */
+function pastOf(result: RefineResult | null): PastReview[] {
+  return resolvedOf(result).map(({ kind, status, cardId, issue, rewrite, link, newCard }) => ({
+    kind,
+    status: status as PastReview['status'],
+    cardId,
+    issue,
+    rewrite,
+    link,
+    newCard,
+  }));
 }
 
 /** Short message for the toast after applying. */
@@ -89,7 +110,6 @@ export function useRefine(doc: MapDoc, dispatch: MapDispatch, { ready, persist }
 
   const all = useMemo(() => result?.reviews ?? [], [result]);
   const open = useMemo(() => all.filter((r) => r.status === 'open' && isCurrent(r, doc)), [all, doc]);
-  const byRecent = (a: Review, b: Review) => (b.resolvedAt ?? '').localeCompare(a.resolvedAt ?? '');
   const applied = useMemo(() => all.filter((r) => r.status === 'applied').sort(byRecent), [all]);
   const dismissed = useMemo(() => all.filter((r) => r.status === 'dismissed').sort(byRecent), [all]);
 
@@ -122,6 +142,7 @@ export function useRefine(doc: MapDoc, dispatch: MapDispatch, { ready, persist }
           model: settings.model,
           apiKey: settings.apiKey || undefined,
           doc,
+          past: pastOf(result),
         }),
         signal: controller.signal,
       });
@@ -132,14 +153,16 @@ export function useRefine(doc: MapDoc, dispatch: MapDispatch, { ready, persist }
         setStatus('error');
         return;
       }
-      setResult(body as RefineResult);
+      // New open suggestions replace old ones; applied and dismissed ones stay in their tabs.
+      const next = body as RefineResult;
+      setResult((current) => ({ ...next, reviews: [...next.reviews, ...resolvedOf(current)] }));
       setStatus('idle');
     } catch {
       if (controller.signal.aborted) return;
       setError({ code: 'network', message: 'Couldn’t reach the app’s server. Is it still running?' });
       setStatus('error');
     }
-  }, [doc]);
+  }, [doc, result]);
 
   const cancel = useCallback(() => {
     request.current?.abort();

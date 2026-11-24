@@ -10,7 +10,7 @@
   border-radius: var(--radius-pill);
   background: var(--color-card);
   color: var(--color-ink-soft);
-  font: italic 400 14px / 1 var(--font-serif);
+  font: 400 var(--text-xs) / 1 var(--font-sans);
   text-align: left;
   cursor: pointer;
   transition:

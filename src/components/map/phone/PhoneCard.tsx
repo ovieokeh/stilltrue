@@ -4,6 +4,7 @@ import { useCallback, useLayoutEffect, useRef } from 'react';
 import { IconButton } from '@/components/ui/IconButton';
 import { CloseIcon, PlusIcon } from '@/components/ui/icons';
 import { cx } from '@/lib/cx';
+import { LONG_CARD_CHARS } from '@/lib/map/geometry';
 import type { MapCard } from '@/lib/map/types';
 import { ReviewBadge } from '../ReviewBadge';
 import styles from './PhoneCard.module.css';
@@ -104,6 +105,11 @@ export function PhoneCard({
           >
             <span>← {inCount}</span>
           </button>
+        ) : null}
+        {card.text.trim().length > LONG_CARD_CHARS ? (
+          <span className={styles.longHint} title="Long cards often hold two ideas. Consider splitting this one.">
+            Long
+          </span>
         ) : null}
         <span className={styles.spacer} />
         {outCount > 0 && nextLabel ? (

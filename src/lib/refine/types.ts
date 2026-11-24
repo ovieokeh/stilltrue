@@ -39,12 +39,22 @@ export interface RefineResult {
   createdAt: string;
 }
 
+/** Most past suggestions the client sends, and the server accepts, per request. */
+export const MAX_PAST_REVIEWS = 30;
+
+/** A suggestion the author already applied or dismissed, sent so the next review doesn't repeat it. */
+export type PastReview = Pick<Review, 'kind' | 'cardId' | 'issue' | 'rewrite' | 'link' | 'newCard'> & {
+  status: 'applied' | 'dismissed';
+};
+
 export interface RefineRequest {
   provider: ProviderId;
   model: string;
   /** Omitted to let the server use its own credentials (env var or CLI login). */
   apiKey?: string;
   doc: MapDoc;
+  /** Recently applied and dismissed suggestions, most recent first. */
+  past?: PastReview[];
 }
 
 export type RefineErrorCode =

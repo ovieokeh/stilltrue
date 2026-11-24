@@ -6,7 +6,8 @@
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--color-ink);
-  font: 400 var(--text-lg) / 1.2 var(--font-serif);
+  font: 500 var(--text-sm) / var(--leading-tight) var(--font-sans);
+  letter-spacing: var(--tracking-tight);
 }
 
 .title::placeholder {

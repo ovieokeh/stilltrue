@@ -77,7 +77,7 @@
   border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
   background: var(--color-hover);
   color: var(--color-ink);
-  font: 400 15px / 1.42 var(--font-serif);
+  font: 400 var(--text-ui) / var(--leading-body) var(--font-sans);
 }
 
 .done {

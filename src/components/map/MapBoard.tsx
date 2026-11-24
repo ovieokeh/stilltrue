@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useMemo, useRef, type Dispatch } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch } from 'react';
 import { createId } from '@/lib/id';
 import { COLUMNS, LAST_COLUMN } from '@/lib/map/columns';
 import {
@@ -13,14 +13,13 @@ import {
   hasRightRail,
   inPort,
   isLaneVisible,
-  laneCounts,
+  laneBottom,
   laneX,
   leftRailEdge,
   lineage,
   midpoint,
   outPort,
   rightRailEdge,
-  slotY,
   type BoardMetrics,
 } from '@/lib/map/geometry';
 import type { MapAction } from '@/lib/map/reducer';
@@ -111,11 +110,41 @@ export function MapBoard({
     [dispatch, doc.cards],
   );
 
-  const ix = useBoardInteractions({ doc, dispatch, metrics, boardRef, focusCard, addCard });
+  // Card heights: each card reports the height its text needs; the board caps it
+  // (except for the card being edited) and stacks lanes from the result.
+  const [needed, setNeeded] = useState<ReadonlyMap<string, number>>(() => new Map());
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [instant, setInstant] = useState(true);
+  const [measureKey, setMeasureKey] = useState(0);
 
-  const layout = useMemo(() => computeLayout(doc.cards, ix.drag, metrics), [doc.cards, ix.drag, metrics]);
-  const counts = useMemo(() => laneCounts(doc.cards), [doc.cards]);
-  const height = useMemo(() => boardHeight(doc.cards), [doc.cards]);
+  const onMeasure = useCallback((id: string, value: number) => {
+    setNeeded((current) => (current.get(id) === value ? current : new Map(current).set(id, value)));
+  }, []);
+  const onEditing = useCallback((id: string, editing: boolean) => {
+    setEditingId((current) => (editing ? id : current === id ? null : current));
+  }, []);
+
+  // No move animation while the first measurements land; re-measure once web fonts are in.
+  useEffect(() => {
+    const timer = window.setTimeout(() => setInstant(false), 200);
+    document.fonts?.ready.then(() => setMeasureKey((key) => key + 1));
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  const heights = useMemo(() => {
+    const result = new Map<string, number>();
+    for (const card of doc.cards) {
+      const want = needed.get(card.id) ?? BOARD.minCardHeight;
+      const cap = card.id === editingId ? Infinity : BOARD.maxCardHeight;
+      result.set(card.id, Math.max(BOARD.minCardHeight, Math.min(want, cap)));
+    }
+    return result;
+  }, [doc.cards, editingId, needed]);
+
+  const ix = useBoardInteractions({ doc, dispatch, metrics, heights, boardRef, focusCard, addCard });
+
+  const layout = useMemo(() => computeLayout(doc.cards, ix.drag, metrics, heights), [doc.cards, heights, ix.drag, metrics]);
+  const height = useMemo(() => boardHeight(doc.cards, heights), [doc.cards, heights]);
   const outgoing = useMemo(() => new Set(doc.links.map((link) => link.from)), [doc.links]);
   const incoming = useMemo(() => new Set(doc.links.map((link) => link.to)), [doc.links]);
   const trace = useMemo(
@@ -157,7 +186,10 @@ export function MapBoard({
   const selected = connectors.find((c) => c.id === ix.selectedLink && c.variant !== 'hidden');
 
   const toBadges = (linksPerCard: Map<string, number>): RailBadge[] =>
-    [...linksPerCard].map(([id, count]) => ({ key: id, y: (layout[id]?.y ?? 0) + BOARD.cardHeight / 2, count }));
+    [...linksPerCard].map(([id, count]) => {
+      const box = layout[id];
+      return { key: id, y: box ? box.y + box.h / 2 : 0, count };
+    });
 
   // Preview: a dashed accent link, a ghost card, and/or new text on a card.
   const previewed = new Set(preview?.cardIds ?? []);
@@ -170,7 +202,7 @@ export function MapBoard({
   }
   if (preview?.newCard) {
     const { col, text, linkFrom } = preview.newCard;
-    const box = { x: laneX(metrics, col), y: slotY(counts[col]), col };
+    const box = { x: laneX(metrics, col), y: laneBottom(doc.cards, col, heights), h: BOARD.minCardHeight, col };
     const from = linkFrom ? layout[linkFrom] : undefined;
     ghostCard = { x: box.x, y: box.y, text, linkD: from ? connectorPath(outPort(from, metrics), inPort(box)) : null };
   }
@@ -227,7 +259,12 @@ export function MapBoard({
       {ghostCard ? (
         <div
           className={styles.ghostCard}
-          style={{ width: metrics.cardWidth, height: BOARD.cardHeight, transform: `translate(${ghostCard.x}px, ${ghostCard.y}px)` }}
+          style={{
+            width: metrics.cardWidth,
+            minHeight: BOARD.minCardHeight,
+            maxHeight: BOARD.maxCardHeight,
+            transform: `translate(${ghostCard.x}px, ${ghostCard.y}px)`,
+          }}
           aria-hidden="true"
         >
           {ghostCard.text}
@@ -261,6 +298,11 @@ export function MapBoard({
             spotlit={spotlight === card.id}
             previewed={previewed.has(card.id)}
             previewText={preview?.rewrite?.cardId === card.id ? preview.rewrite.text : null}
+            clamped={(needed.get(card.id) ?? 0) > box.h + 1}
+            instant={instant}
+            measureKey={measureKey}
+            onMeasure={onMeasure}
+            onEditing={onEditing}
             onOpenReviews={onOpenReviews}
             registerTextarea={registerTextarea}
             onPointerDown={ix.onCardPointerDown}
@@ -279,7 +321,7 @@ export function MapBoard({
         <AddCardButton
           key={column.key}
           x={laneX(metrics, col)}
-          y={slotY(counts[col])}
+          y={laneBottom(doc.cards, col, heights)}
           width={metrics.cardWidth}
           hidden={!isLaneVisible(metrics, col)}
           label={`Add to ${column.label}`}

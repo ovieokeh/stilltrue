@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { providerInfo } from '@/lib/refine/catalog';
 import { RefineError } from '@/lib/refine/errors';
+import { MAX_PAST_REVIEWS, PastReviewSchema } from '@/lib/refine/schema';
 import { runRefine } from '@/lib/refine/server/run';
 import type { RefineRequest } from '@/lib/refine/types';
 import { isMapDoc } from '@/lib/map/storage';
@@ -10,6 +11,7 @@ const BodySchema = z.object({
   model: z.string(),
   apiKey: z.string().optional(),
   doc: z.unknown(),
+  past: z.array(PastReviewSchema).max(MAX_PAST_REVIEWS).optional(),
 });
 
 /**
