@@ -45,6 +45,8 @@ interface TestPanelProps {
   onEditCard: (id: string) => void;
   /** Rings an assumption and its chain on the map while hovered or focused; null where the map can't (phone). */
   onPreview: ((cardId: string | null) => void) | null;
+  /** A check-in was saved (e.g. to suggest a backup). */
+  onCheckedIn?: () => void;
   onClose: () => void;
 }
 
@@ -76,7 +78,16 @@ function trend(run: TestRun): string {
  * tested at once; tabs switch between them. Views: no assumptions yet → choose one and
  * start → a run in progress → wrap-up after finishing.
  */
-export function TestPanel({ doc, tests, startCardId, onShowCard, onEditCard, onPreview, onClose }: TestPanelProps) {
+export function TestPanel({
+  doc,
+  tests,
+  startCardId,
+  onShowCard,
+  onEditCard,
+  onPreview,
+  onCheckedIn,
+  onClose,
+}: TestPanelProps) {
   // However the panel closes, stop any preview: a hovered card never gets its mouse-leave.
   useEffect(() => () => onPreview?.(null), [onPreview]);
 
@@ -444,6 +455,7 @@ export function TestPanel({ doc, tests, startCardId, onShowCard, onEditCard, onP
           assumption={textOf(run.cardId) ?? ''}
           onFinish={(input) => {
             tests.checkIn(run.id, input);
+            onCheckedIn?.();
             if (input.next === 'done') setFinishedId(run.id);
             // Opening the plan dialog right after this one closes.
             if (input.next === 'bigger') requestAnimationFrame(() => setDialog({ kind: 'plan' }));

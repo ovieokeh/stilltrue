@@ -22,6 +22,8 @@ const newsreader = Newsreader({
 export const metadata: Metadata = {
   title: 'StillTrue',
   description: 'Find the belief that keeps you stuck, and test whether it’s still true.',
+  // Added to the iPhone home screen, it opens full screen under the name StillTrue.
+  appleWebApp: { capable: true, title: 'StillTrue', statusBarStyle: 'default' },
 };
 
 export const viewport: Viewport = {

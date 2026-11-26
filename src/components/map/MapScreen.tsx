@@ -14,6 +14,8 @@ import { Toast } from '@/components/ui/Toast';
 import { cx } from '@/lib/cx';
 import { COLUMNS } from '@/lib/map/columns';
 import { FitIcon } from '@/components/ui/icons';
+import { downloadMap } from '@/lib/map/download';
+import { keepStorage, lastBackup, needsBackup } from '@/lib/map/safekeeping';
 import { boardMetrics, fitAllMetrics, fitsAllLanes, lineage, PHONE_MAX_WIDTH, windowStartFor } from '@/lib/map/geometry';
 import type { HistoryMeta } from '@/lib/map/history';
 import type { MapAction } from '@/lib/map/reducer';
@@ -37,6 +39,8 @@ const SPOTLIGHT_MS = 1800;
 interface ToastState {
   key: number;
   message: string;
+  /** Defaults to Undo. */
+  action?: { label: string; run: () => void };
 }
 
 /** The change a suggestion would make, in the board's terms. */
@@ -97,6 +101,26 @@ export function MapScreen() {
   }, [areaWidth, boardWidth, fitAll, isPhone, windowStart]);
 
   const showToast = useCallback((message: string) => setToast({ key: Date.now(), message }), []);
+
+  // The map lives only in this browser. Once it holds something, ask the browser to keep it.
+  const docRef = useRef(doc);
+  useEffect(() => {
+    docRef.current = doc;
+  });
+  const hasContent = doc.cards.some((card) => card.text.trim());
+  useEffect(() => {
+    if (ready && hasContent && !isExample) void keepStorage();
+  }, [hasContent, isExample, ready]);
+
+  /** After a check-in, suggest a backup when the last one is a week old or there is none. */
+  const suggestBackup = useCallback(() => {
+    if (isExample || !needsBackup(lastBackup())) return;
+    setToast({
+      key: Date.now(),
+      message: 'Check-in saved. Back up your map?',
+      action: { label: 'Download', run: () => downloadMap(docRef.current) },
+    });
+  }, [isExample]);
   const hideToast = useCallback(() => setToast(null), []);
 
   // Board and phone edits go through here so deleting a card offers Undo.
@@ -344,12 +368,20 @@ export function MapScreen() {
           onShowCard={showCard}
           onEditCard={editCard}
           onPreview={isPhone ? null : setTestPreviewId}
+          onCheckedIn={suggestBackup}
           onClose={() => setPanel(null)}
         />
       ) : null}
       {settingsOpen ? <AiSettingsDialog onClose={() => setSettingsOpen(false)} /> : null}
       {toast ? (
-        <Toast key={toast.key} message={toast.message} actionLabel="Undo" onAction={undo} onDone={hideToast} />
+        <Toast
+          key={toast.key}
+          message={toast.message}
+          actionLabel={toast.action?.label ?? 'Undo'}
+          onAction={toast.action?.run ?? undo}
+          onDone={hideToast}
+          duration={toast.action ? 10000 : undefined}
+        />
       ) : null}
     </div>
   );

@@ -1,3 +1,4 @@
+import { markBackedUp } from './safekeeping';
 import { mapFileName, serializeMap } from './storage';
 import type { MapDoc } from './types';
 
@@ -14,7 +15,8 @@ export function downloadText(fileName: string, text: string, type: string): void
   window.setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
-/** Saves the map to the user's computer as a JSON file. */
+/** Saves the map to the user's computer as a JSON file, and remembers it as the latest backup. */
 export function downloadMap(doc: MapDoc): void {
   downloadText(mapFileName(doc), serializeMap(doc), 'application/json');
+  markBackedUp();
 }
