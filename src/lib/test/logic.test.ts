@@ -122,6 +122,7 @@ describe('test logic', () => {
     assert.match(ics, /\r\nRRULE:FREQ=WEEKLY\r\n/);
     assert.match(ics, /DTSTART:20261117T090000\r\n/);
     assert.match(ics, /DESCRIPTION:Testing: If others can do my job\\, I have no value\.\\nOpen http/);
+    assert.match(ics, /\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:StillTrue check-in\r\nTRIGGER:PT0M\r\nEND:VALARM\r\nEND:VEVENT\r\n/);
     assert.ok(ics.endsWith('END:VCALENDAR\r\n'));
   });
 });

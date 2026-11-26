@@ -130,7 +130,8 @@ const icsUtc = (d: Date) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3
 const icsText = (text: string) => text.replace(/[\\;,]/g, (c) => `\\${c}`).replace(/\r?\n/g, '\\n');
 
 /**
- * A weekly calendar event for the check-in, starting on the next due day at 9:00 local time.
+ * A weekly calendar event for the check-in, starting on the next due day at 9:00 local time,
+ * with an alert at the start time.
  * Lines end in CRLF, as the format requires.
  */
 export function checkInCalendar(run: TestRun, assumption: string, url: string, now = new Date()): string {
@@ -150,6 +151,12 @@ export function checkInCalendar(run: TestRun, assumption: string, url: string, n
     'SUMMARY:StillTrue check-in',
     `DESCRIPTION:${icsText(`Testing: ${assumption}\nOpen ${url}`)}`,
     `URL:${url}`,
+    // Notify at the start time. Without an alarm, many calendar apps show the event silently.
+    'BEGIN:VALARM',
+    'ACTION:DISPLAY',
+    'DESCRIPTION:StillTrue check-in',
+    'TRIGGER:PT0M',
+    'END:VALARM',
     'END:VEVENT',
     'END:VCALENDAR',
     '',
