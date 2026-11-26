@@ -12,6 +12,19 @@ npm run dev        # http://127.0.0.1:3000
 npm run build      # production build + type check
 ```
 
+## Deploy
+
+The `Dockerfile` builds a standalone Next.js server that listens on `0.0.0.0:3000`.
+On Coolify, use the Dockerfile build pack and port 3000.
+
+```bash
+docker build -t stilltrue .
+docker run -p 127.0.0.1:3000:3000 stilltrue
+```
+
+Don't set `ANTHROPIC_API_KEY` on a public deployment. Refine falls back to it when a
+visitor hasn't entered their own key, so anyone could spend it.
+
 `/map?example` loads a worked example under a banner. It is never saved, so it can't overwrite your map.
 
 ## Saving and backups
