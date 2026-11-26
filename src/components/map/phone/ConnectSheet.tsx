@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { ArrowRightIcon, PlusIcon } from '@/components/ui/icons';
+import { useSheetDrag } from '@/components/ui/useSheetDrag';
 import { COLUMNS } from '@/lib/map/columns';
 import type { MapCard } from '@/lib/map/types';
 import styles from './ConnectSheet.module.css';
@@ -19,10 +20,15 @@ interface ConnectSheetProps {
 
 /**
  * A bottom sheet for linking a card to cards in the next lane.
- * Uses a modal <dialog>: focus is trapped, Escape and a backdrop tap close it.
+ * Uses a modal <dialog>: focus is trapped, and Escape, a backdrop tap or dragging the top down closes it.
  */
 export function ConnectSheet({ source, targetCol, targets, linked, onToggle, onNew, onClose }: ConnectSheetProps) {
-  const dialog = useRef<HTMLDialogElement>(null);
+  const sheet = useSheetDrag<HTMLDialogElement>({
+    detents: ['full'],
+    initial: 'full',
+    onDismiss: () => sheet.sheetRef.current?.close(),
+  });
+  const dialog = sheet.sheetRef;
   const target = COLUMNS[targetCol];
 
   useEffect(() => {
@@ -34,6 +40,7 @@ export function ConnectSheet({ source, targetCol, targets, linked, onToggle, onN
     <dialog
       ref={dialog}
       className={styles.sheet}
+      style={sheet.style}
       aria-label={`Connect to ${target.label}`}
       onClose={onClose}
       onClick={(event) => {
@@ -41,12 +48,14 @@ export function ConnectSheet({ source, targetCol, targets, linked, onToggle, onN
       }}
     >
       <div className={styles.body}>
-        <div className={styles.handle} aria-hidden="true" />
-        <p className={styles.source}>{source.text || COLUMNS[source.col].placeholder}</p>
-        <h2 className={styles.to}>
-          <ArrowRightIcon />
-          <span>{target.label}</span>
-        </h2>
+        <div className={styles.grab} {...sheet.grabProps}>
+          <div className={styles.handle} aria-hidden="true" />
+          <p className={styles.source}>{source.text || COLUMNS[source.col].placeholder}</p>
+          <h2 className={styles.to}>
+            <ArrowRightIcon />
+            <span>{target.label}</span>
+          </h2>
+        </div>
         <ul className={styles.list}>
           {targets.map((card) => (
             <li key={card.id}>

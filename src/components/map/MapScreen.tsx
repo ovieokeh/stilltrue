@@ -253,7 +253,6 @@ export function MapScreen() {
                 doc={doc}
                 onImport={importDoc}
                 onOpenAiSettings={() => setSettingsOpen(true)}
-                history={isPhone ? history : undefined}
               />
             ) : null}
           </>
@@ -279,6 +278,7 @@ export function MapScreen() {
               onOpenReviews={openReviewsFor}
               testingCardId={tests.run?.cardId ?? null}
               onTest={openTest}
+              history={history}
             />
           ) : metrics ? (
             <Sheet className={styles.sheet} style={{ paddingInline: SHEET_PADDING_X }}>

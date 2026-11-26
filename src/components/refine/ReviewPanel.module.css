@@ -23,14 +23,31 @@
   border-bottom: 1px solid var(--color-line);
 }
 
+.grab {
+  flex: none;
+}
+
+/* Title with an optional line under it (the model and time of the last review). */
+.heading {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.meta {
+  overflow: hidden;
+  color: var(--color-pencil);
+  font: 400 12px / 1.3 var(--font-sans);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 .title {
   margin: 0;
   font: 600 var(--text-sm) / var(--leading-tight) var(--font-sans);
   letter-spacing: var(--tracking-tight);
-}
-
-.spacer {
-  flex: 1;
 }
 
 .tabs {
@@ -198,29 +215,6 @@
   color: var(--color-ink);
 }
 
-.footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: 10px var(--space-4);
-  border-top: 1px solid var(--color-line);
-  color: var(--color-pencil);
-  font: 400 12px / 1.4 var(--font-sans);
-}
-
-.link {
-  flex: none;
-  padding: 6px 0;
-  border: 0;
-  background: transparent;
-  color: var(--color-ink);
-  font: 500 12px / 1 var(--font-sans);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
-}
-
 @media (max-width: 640px) {
   .panel {
     top: auto;
@@ -228,7 +222,8 @@
     bottom: 0;
     left: 0;
     width: 100%;
-    height: 72dvh;
+    /* Tall enough for full; useSheetDrag slides it down for half and peek. */
+    height: calc(100dvh - var(--space-6));
     border-width: 1px 0 0;
     border-radius: 18px 18px 0 0;
     animation-name: sheet-in;

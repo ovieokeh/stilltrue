@@ -13,6 +13,19 @@
   margin-top: auto;
 }
 
+/* Phones: a full-width bottom sheet like every other dialog (see Dialog.module.css). */
+@media (max-width: 640px) {
+  .wizard form {
+    padding-top: 0;
+    padding-bottom: calc(22px + env(safe-area-inset-bottom));
+  }
+
+  .wizard [data-sheet-grab] {
+    margin: 0 -28px;
+    padding: 0 28px;
+  }
+}
+
 .stepBar {
   display: flex;
   align-items: center;

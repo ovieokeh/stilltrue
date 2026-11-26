@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef } from 'react';
-import { DownloadIcon, MoreIcon, RedoIcon, SlidersIcon, UndoIcon, UploadIcon } from '@/components/ui/icons';
+import { DownloadIcon, MoreIcon, SlidersIcon, UploadIcon } from '@/components/ui/icons';
 import { Menu, type MenuItem } from '@/components/ui/Menu';
 import { downloadMap } from '@/lib/map/download';
 import { parseMapFile } from '@/lib/map/storage';
@@ -11,12 +11,10 @@ interface MapMenuProps {
   doc: MapDoc;
   onImport: (doc: MapDoc) => void;
   onOpenAiSettings: () => void;
-  /** Shown in the menu when the header has no room for undo/redo (phones). */
-  history?: { undoLabel: string | null; redoLabel: string | null; onUndo: () => void; onRedo: () => void };
 }
 
-/** Export or import the map, AI settings, and (on phones) undo/redo. */
-export function MapMenu({ doc, onImport, onOpenAiSettings, history }: MapMenuProps) {
+/** Export or import the map, and AI settings. */
+export function MapMenu({ doc, onImport, onOpenAiSettings }: MapMenuProps) {
   const fileInput = useRef<HTMLInputElement>(null);
 
   const importFile = async (file: File) => {
@@ -34,22 +32,6 @@ export function MapMenu({ doc, onImport, onOpenAiSettings, history }: MapMenuPro
   };
 
   const items: MenuItem[] = [
-    ...(history
-      ? [
-          {
-            label: history.undoLabel ? `Undo ${history.undoLabel}` : 'Undo',
-            icon: <UndoIcon />,
-            disabled: !history.undoLabel,
-            onSelect: history.onUndo,
-          },
-          {
-            label: history.redoLabel ? `Redo ${history.redoLabel}` : 'Redo',
-            icon: <RedoIcon />,
-            disabled: !history.redoLabel,
-            onSelect: history.onRedo,
-          },
-        ]
-      : []),
     { label: 'Export as JSON', icon: <DownloadIcon />, onSelect: () => downloadMap(doc) },
     { label: 'Import from JSON…', icon: <UploadIcon />, onSelect: () => fileInput.current?.click() },
     { label: 'AI settings…', icon: <SlidersIcon />, onSelect: onOpenAiSettings },

@@ -1,7 +1,9 @@
 'use client';
 
-import { useEffect, useId, useRef, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useId, type FormEvent, type ReactNode } from 'react';
 import { cx } from '@/lib/cx';
+import { SheetHandle } from './SheetHandle';
+import { useSheetDrag } from './useSheetDrag';
 import styles from './Dialog.module.css';
 
 interface DialogProps {
@@ -24,17 +26,25 @@ interface DialogProps {
 /**
  * A modal form on the native <dialog> element: focus is trapped, Escape closes,
  * and the page behind is inert. Opens on mount; `onClose` fires however it closes.
+ * On phones it's a bottom sheet: drag the top part down to close it.
  */
 export function Dialog({ title, subtitle, top, footer, onSubmit, onClose, wide, icon, className, children }: DialogProps) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  const sheet = useSheetDrag<HTMLDialogElement>({
+    detents: ['full'],
+    initial: 'full',
+    onDismiss: () => sheet.sheetRef.current?.close(),
+  });
+  const dialog = sheet.sheetRef;
 
   useEffect(() => {
     const element = dialog.current;
     if (!element || element.open) return;
     element.showModal();
-    // showModal focuses the first focusable element (often a toggle); start in the first text field instead.
-    element.querySelector<HTMLElement>('textarea, input[type="text"], input:not([type])')?.focus();
+    // showModal focuses the first focusable element. That might be a toggle, or a select that iOS
+    // opens straight away. Start in the first text field instead, or on the title when there is none.
+    const field = element.querySelector<HTMLElement>('textarea, input[type="text"], input:not([type])');
+    (field ?? element.querySelector<HTMLElement>(`[id="${CSS.escape(titleId)}"]`))?.focus();
   }, []);
 
   const submit = (event: FormEvent) => {
@@ -43,19 +53,28 @@ export function Dialog({ title, subtitle, top, footer, onSubmit, onClose, wide, 
   };
 
   return (
-    <dialog ref={dialog} className={cx(styles.dialog, wide && styles.wide, className)} aria-labelledby={titleId} onClose={onClose}>
+    <dialog
+      ref={dialog}
+      className={cx(styles.dialog, wide && styles.wide, className)}
+      style={sheet.style}
+      aria-labelledby={titleId}
+      onClose={onClose}
+    >
       <form className={styles.form} onSubmit={submit}>
-        {top}
-        <div className={styles.heading}>
-          {icon ? (
-            <span className={styles.icon} aria-hidden="true">
-              {icon}
-            </span>
-          ) : null}
-          <h2 id={titleId} className={styles.title}>
-            {title}
-          </h2>
-          {subtitle ? <p className={styles.subtitle}>{subtitle}</p> : null}
+        <div className={styles.grab} {...sheet.grabProps}>
+          <SheetHandle />
+          {top}
+          <div className={styles.heading}>
+            {icon ? (
+              <span className={styles.icon} aria-hidden="true">
+                {icon}
+              </span>
+            ) : null}
+            <h2 id={titleId} className={styles.title} tabIndex={-1}>
+              {title}
+            </h2>
+            {subtitle ? <p className={styles.subtitle}>{subtitle}</p> : null}
+          </div>
         </div>
         {children}
         <div className={styles.footer}>{footer}</div>

@@ -9,6 +9,7 @@ import { columnIds, lineage } from '@/lib/map/geometry';
 import type { MapAction } from '@/lib/map/reducer';
 import type { MapCard, MapDoc } from '@/lib/map/types';
 import { LaneMinimap } from '../LaneMinimap';
+import { RedoButton, UndoButton, type UndoRedoProps } from '../UndoRedo';
 import { useCardFocus } from '../useCardFocus';
 import { ConnectSheet } from './ConnectSheet';
 import { LaneStepper } from './LaneStepper';
@@ -30,6 +31,8 @@ interface PhoneMapProps {
   testingCardId: string | null;
   /** Opens the Test panel for a big assumption. */
   onTest: (cardId: string) => void;
+  /** Undo and redo sit either side of the lane bars, within thumb reach. */
+  history: UndoRedoProps;
 }
 
 /**
@@ -38,7 +41,16 @@ interface PhoneMapProps {
  * Chips on a card trace its chain into the neighboring lane.
  * The "+" opens a sheet for linking to cards in the next lane.
  */
-export function PhoneMap({ doc, dispatch, reviewCounts, spotlight, onOpenReviews, testingCardId, onTest }: PhoneMapProps) {
+export function PhoneMap({
+  doc,
+  dispatch,
+  reviewCounts,
+  spotlight,
+  onOpenReviews,
+  testingCardId,
+  onTest,
+  history,
+}: PhoneMapProps) {
   const [lane, setLane] = useState(0);
   const [direction, setDirection] = useState<1 | -1>(1);
   const [trace, setTrace] = useState<string | null>(null);
@@ -173,7 +185,9 @@ export function PhoneMap({ doc, dispatch, reviewCounts, spotlight, onOpenReviews
       </Sheet>
 
       <div className={styles.lanes}>
+        <UndoButton {...history} />
         <LaneMinimap start={lane} count={1} onShow={goTo} />
+        <RedoButton {...history} />
       </div>
 
       {source ? (

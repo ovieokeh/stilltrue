@@ -2,7 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { IconButton } from '@/components/ui/IconButton';
-import { CloseIcon, RefreshIcon } from '@/components/ui/icons';
+import { CloseIcon, RefreshIcon, SlidersIcon } from '@/components/ui/icons';
+import { SheetHandle } from '@/components/ui/SheetHandle';
+import { useSheetDrag } from '@/components/ui/useSheetDrag';
 import { COLUMNS } from '@/lib/map/columns';
 import { columnIds } from '@/lib/map/geometry';
 import type { MapDoc } from '@/lib/map/types';
@@ -31,7 +33,11 @@ interface ReviewPanelProps {
 
 const NEEDS_SETTINGS = new Set(['no_credentials', 'auth', 'forbidden']);
 
-/** Side panel (bottom sheet on phones) with Refine's suggestions in Open / Applied / Dismissed tabs. */
+/**
+ * Side panel with Refine's suggestions in Open / Applied / Dismissed tabs.
+ * On phones it's a bottom sheet you can drag between full, half and peek.
+ * Showing a card from it drops the sheet to peek, so the card is visible.
+ */
 export function ReviewPanel({
   doc,
   refine,
@@ -47,6 +53,11 @@ export function ReviewPanel({
   const [tab, setTab] = useState<Tab>('open');
   const body = useRef<HTMLDivElement>(null);
   const running = status === 'running';
+  const sheet = useSheetDrag<HTMLElement>({ detents: ['full', 'half', 'peek'], initial: 'half', onDismiss: onClose });
+  const showCard = (id: string) => {
+    sheet.setDetent('peek');
+    onShowCard(id);
+  };
 
   const cardsById = useMemo(() => new Map(doc.cards.map((card) => [card.id, card])), [doc.cards]);
 
@@ -101,7 +112,7 @@ export function ReviewPanel({
           cardsById={cardsById}
           highlighted={!!focusCardId && review.cardId === focusCardId}
           previewing={previewId === review.id}
-          onShowCard={onShowCard}
+          onShowCard={showCard}
           onApply={(r) => {
             onPreview?.(null);
             onApply(r);
@@ -123,17 +134,30 @@ export function ReviewPanel({
   ];
 
   return (
-    <aside className={styles.panel} aria-label="Refine suggestions">
-      <header className={styles.header}>
-        <h2 className={styles.title}>Refine</h2>
-        <span className={styles.spacer} />
-        <IconButton label={result ? 'Review again' : 'Review map'} disabled={running} onClick={() => void refine.run()}>
-          <RefreshIcon />
-        </IconButton>
-        <IconButton label="Close" onClick={onClose}>
-          <CloseIcon />
-        </IconButton>
-      </header>
+    <aside ref={sheet.sheetRef} className={styles.panel} style={sheet.style} aria-label="Refine suggestions">
+      <div className={styles.grab} {...sheet.grabProps}>
+        <SheetHandle />
+        <header className={styles.header}>
+          <div className={styles.heading}>
+            <h2 className={styles.title}>Refine</h2>
+            {result ? (
+              <span className={styles.meta}>
+                {modelLabel(result.provider, result.model)} ·{' '}
+                {new Date(result.createdAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
+              </span>
+            ) : null}
+          </div>
+          <IconButton label="AI settings" onClick={onOpenSettings}>
+            <SlidersIcon />
+          </IconButton>
+          <IconButton label={result ? 'Review again' : 'Review map'} disabled={running} onClick={() => void refine.run()}>
+            <RefreshIcon />
+          </IconButton>
+          <IconButton label="Close" onClick={sheet.dismiss}>
+            <CloseIcon />
+          </IconButton>
+        </header>
+      </div>
 
       {result ? (
         <div className={styles.tabs} role="tablist" aria-label="Suggestions">
@@ -179,7 +203,7 @@ export function ReviewPanel({
 
         {!result && status === 'idle' ? (
           <div className={styles.empty}>
-            <p>Get a few targeted suggestions to strengthen this map.</p>
+            <p>Get a few targeted suggestions to strengthen this map. Your map is sent to the AI provider you chose.</p>
             <button type="button" className={styles.primary} onClick={() => void refine.run()}>
               Review map
             </button>
@@ -215,19 +239,6 @@ export function ReviewPanel({
         ) : null}
       </div>
 
-      <footer className={styles.footer}>
-        {result ? (
-          <span>
-            {modelLabel(result.provider, result.model)} ·{' '}
-            {new Date(result.createdAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
-          </span>
-        ) : (
-          <span>Your map is sent to your chosen AI provider.</span>
-        )}
-        <button type="button" className={styles.link} onClick={onOpenSettings}>
-          AI settings
-        </button>
-      </footer>
     </aside>
   );
 }

@@ -34,32 +34,42 @@ export function useUndoShortcuts(undo: () => void, redo: () => void) {
   }, [redo, undo]);
 }
 
-interface UndoRedoProps {
+export interface UndoRedoProps {
   undoLabel: string | null;
   redoLabel: string | null;
   onUndo: () => void;
   onRedo: () => void;
 }
 
-/** Header buttons. Disabled when there is nothing to undo or redo. */
-export function UndoRedo({ undoLabel, redoLabel, onUndo, onRedo }: UndoRedoProps) {
+/** Undo, disabled when there is nothing to undo. */
+export function UndoButton({ undoLabel, onUndo }: Pick<UndoRedoProps, 'undoLabel' | 'onUndo'>) {
   const mod = isMac() ? '⌘' : 'Ctrl+';
   return (
+    <IconButton label={undoLabel ? `Undo ${undoLabel} (${mod}Z)` : 'Nothing to undo'} disabled={!undoLabel} onClick={onUndo}>
+      <UndoIcon size={18} />
+    </IconButton>
+  );
+}
+
+/** Redo, disabled when there is nothing to redo. */
+export function RedoButton({ redoLabel, onRedo }: Pick<UndoRedoProps, 'redoLabel' | 'onRedo'>) {
+  return (
+    <IconButton
+      label={redoLabel ? `Redo ${redoLabel} (${isMac() ? '⇧⌘Z' : 'Ctrl+Shift+Z'})` : 'Nothing to redo'}
+      disabled={!redoLabel}
+      onClick={onRedo}
+    >
+      <RedoIcon size={18} />
+    </IconButton>
+  );
+}
+
+/** Header buttons on wider screens. On phones they sit either side of the lane bars instead. */
+export function UndoRedo(props: UndoRedoProps) {
+  return (
     <>
-      <IconButton
-        label={undoLabel ? `Undo ${undoLabel} (${mod}Z)` : 'Nothing to undo'}
-        disabled={!undoLabel}
-        onClick={onUndo}
-      >
-        <UndoIcon size={18} />
-      </IconButton>
-      <IconButton
-        label={redoLabel ? `Redo ${redoLabel} (${isMac() ? '⇧⌘Z' : 'Ctrl+Shift+Z'})` : 'Nothing to redo'}
-        disabled={!redoLabel}
-        onClick={onRedo}
-      >
-        <RedoIcon size={18} />
-      </IconButton>
+      <UndoButton {...props} />
+      <RedoButton {...props} />
     </>
   );
 }

@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { IconButton } from '@/components/ui/IconButton';
 import { CalendarIcon, CheckCircleIcon, CloseIcon, MoreIcon, PlusIcon, StopIcon } from '@/components/ui/icons';
 import { Menu } from '@/components/ui/Menu';
+import { SheetHandle } from '@/components/ui/SheetHandle';
+import { useSheetDrag } from '@/components/ui/useSheetDrag';
 import { cx } from '@/lib/cx';
 import { LAST_COLUMN } from '@/lib/map/columns';
 import { downloadText } from '@/lib/map/download';
@@ -88,6 +90,12 @@ export function TestPanel({ doc, tests, startCardId, onShowCard, onEditCard, onP
         }
       : {};
   const { run, past } = tests;
+  // On phones: a sheet you can drag between full, half and peek. Showing a card drops it to peek.
+  const sheet = useSheetDrag<HTMLElement>({ detents: ['full', 'half', 'peek'], initial: 'full', onDismiss: onClose });
+  const showCard = (id: string) => {
+    sheet.setDetent('peek');
+    onShowCard(id);
+  };
   const [dialog, setDialog] = useState<DialogState>(null);
   const [finishedId, setFinishedId] = useState<string | null>(null);
   const assumptions = useMemo(
@@ -114,8 +122,19 @@ export function TestPanel({ doc, tests, startCardId, onShowCard, onEditCard, onP
 
   const header = (
     <header className={styles.header}>
-      <h2 className={styles.title}>Test</h2>
-      <span className={styles.spacer} />
+      <div className={styles.heading}>
+        <h2 className={styles.title}>Test</h2>
+        {run && !finished ? (
+          <span className={styles.meta}>
+            Started {shortDate(run.startedAt)} · Next check-in {shortDate(nextCheckIn(run))}
+          </span>
+        ) : null}
+      </div>
+      {run ? (
+        <IconButton label="Add weekly check-in to calendar" onClick={() => addToCalendar(run)}>
+          <CalendarIcon />
+        </IconButton>
+      ) : null}
       {run ? (
         <Menu
           label="Test options"
@@ -127,7 +146,6 @@ export function TestPanel({ doc, tests, startCardId, onShowCard, onEditCard, onP
               hint: isCheckInDue(run) ? 'Due' : `Due ${shortDate(nextCheckIn(run))}`,
               onSelect: () => setDialog({ kind: 'checkin' }),
             },
-            { label: 'Add to calendar', icon: <CalendarIcon />, hint: 'Weekly', onSelect: () => addToCalendar(run) },
             {
               label: 'Stop testing',
               icon: <StopIcon />,
@@ -140,7 +158,7 @@ export function TestPanel({ doc, tests, startCardId, onShowCard, onEditCard, onP
           ]}
         />
       ) : null}
-      <IconButton label="Close" onClick={onClose}>
+      <IconButton label="Close" onClick={sheet.dismiss}>
         <CloseIcon />
       </IconButton>
     </header>
@@ -199,7 +217,7 @@ export function TestPanel({ doc, tests, startCardId, onShowCard, onEditCard, onP
               type="button"
               className={styles.assumption}
               title="Show on map"
-              onClick={() => onShowCard(run.cardId)}
+              onClick={() => showCard(run.cardId)}
               {...previewProps(run.cardId)}
             >
               {text}
@@ -324,19 +342,12 @@ export function TestPanel({ doc, tests, startCardId, onShowCard, onEditCard, onP
   const recordTest = dialog?.kind === 'record' && run ? openTests(run).find((t) => t.id === dialog.testId) : undefined;
 
   return (
-    <aside className={styles.panel} aria-label="Test">
-      {header}
+    <aside ref={sheet.sheetRef} className={styles.panel} style={sheet.style} aria-label="Test">
+      <div className={styles.grab} {...sheet.grabProps}>
+        <SheetHandle />
+        {header}
+      </div>
       <div className={cx(styles.body, run && !finished && styles.withBar)}>{body}</div>
-      {run && !finished ? (
-        <footer className={styles.footer}>
-          <span>
-            Started {shortDate(run.startedAt)} · Next check-in {shortDate(nextCheckIn(run))}
-          </span>
-          <button type="button" className={styles.link} onClick={() => addToCalendar(run)}>
-            Add to calendar
-          </button>
-        </footer>
-      ) : null}
 
       {dialog?.kind === 'notice' ? <NoticeDialog onSave={tests.logMoment} onClose={() => setDialog(null)} /> : null}
       {dialog?.kind === 'plan' && run ? (

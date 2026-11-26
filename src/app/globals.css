@@ -31,6 +31,27 @@ textarea {
   outline-offset: 2px;
 }
 
+/* While a modal is open, the page behind it doesn't scroll. */
+html:has(dialog[open]) {
+  overflow: hidden;
+}
+
+/* The grab area of a phone sheet (see useSheetDrag): dragging it moves the sheet, not the page. */
+@media (max-width: 640px) {
+  [data-sheet-grab] {
+    touch-action: none;
+  }
+}
+
+/* iOS zooms into any text field under 16px on focus, which breaks the layout. */
+@media (pointer: coarse) {
+  input:not([type='checkbox'], [type='radio'], [type='range']),
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}
+
 /* Set on <html> while a card or connector is being dragged. */
 .is-dragging,
 .is-dragging * {

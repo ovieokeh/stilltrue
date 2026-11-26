@@ -3,6 +3,8 @@
   align-items: center;
   justify-content: center;
   padding-top: var(--space-2);
+  /* A finger dragging along the bars changes lanes instead of scrolling the page. */
+  touch-action: none;
 }
 
 .segment {

@@ -28,6 +28,12 @@
   padding: 22px 22px 18px;
 }
 
+.grab {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
 .heading {
   display: flex;
   flex-direction: column;
@@ -48,6 +54,7 @@
 
 .title {
   margin: 0;
+  outline: none;
   font: 600 var(--text-lg) / var(--leading-tight) var(--font-sans);
   letter-spacing: var(--tracking-tight);
 }
@@ -203,6 +210,40 @@
   margin-top: 4px;
   color: var(--color-pencil);
   font-size: 13px;
+}
+
+/* Phones: a bottom sheet, dragged down to close (see useSheetDrag). */
+@media (max-width: 640px) {
+  /* The element selector outranks per-dialog width classes (e.g. the wizard's). */
+  dialog.dialog {
+    width: 100%;
+    max-width: 100%;
+    max-height: calc(100dvh - var(--space-5));
+    margin: auto 0 0;
+    border-width: 1px 0 0;
+    border-radius: 18px 18px 0 0;
+  }
+
+  .dialog[open] {
+    animation-name: dialog-sheet-in;
+  }
+
+  .form {
+    padding-top: 0;
+    padding-bottom: calc(18px + env(safe-area-inset-bottom));
+  }
+
+  .grab {
+    margin: 0 -22px;
+    padding: 0 22px;
+  }
+}
+
+@keyframes dialog-sheet-in {
+  from {
+    transform: translateY(40px);
+    opacity: 0;
+  }
 }
 
 @keyframes dialog-in {
