@@ -95,11 +95,11 @@
 }
 
 .testing {
-  color: var(--color-accent);
+  color: var(--color-brand-text);
   font-weight: 600;
 }
 
-/* 44px touch target around a 28px pill. */
+/* Plain text link counts inside a 44px touch target. No pill. */
 .chip {
   display: inline-flex;
   align-items: center;
@@ -113,16 +113,12 @@
 .chip span {
   height: 28px;
   padding: 0 11px;
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-pill);
   color: var(--color-pencil);
-  font: 500 12px / 26px var(--font-sans);
+  font: 500 12px / 28px var(--font-sans);
   white-space: nowrap;
 }
 
 .hot span {
-  border-color: var(--color-accent);
-  background: color-mix(in srgb, var(--color-accent) 9%, transparent);
   color: var(--color-accent);
 }
 

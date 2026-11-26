@@ -150,7 +150,18 @@ export function MapBoard({
   const ix = useBoardInteractions({ doc, dispatch, metrics, heights, boardRef, focusCard, addCard });
 
   const layout = useMemo(() => computeLayout(doc.cards, ix.drag, metrics, heights), [doc.cards, heights, ix.drag, metrics]);
-  const height = useMemo(() => boardHeight(doc.cards, heights), [doc.cards, heights]);
+  // The board is at least as tall as its cards need, and stretches to fill the sheet,
+  // so a new map doesn't start short. Lanes, rails and wires use whichever is taller.
+  const contentHeight = useMemo(() => boardHeight(doc.cards, heights), [doc.cards, heights]);
+  const [filledHeight, setFilledHeight] = useState(0);
+  useEffect(() => {
+    const element = boardRef.current;
+    if (!element) return;
+    const observer = new ResizeObserver(([entry]) => setFilledHeight(Math.round(entry.contentRect.height)));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  const height = Math.max(contentHeight, filledHeight);
   const outgoing = useMemo(() => new Set(doc.links.map((link) => link.from)), [doc.links]);
   const incoming = useMemo(() => new Set(doc.links.map((link) => link.to)), [doc.links]);
   const trace = useMemo(
@@ -220,7 +231,7 @@ export function MapBoard({
   }
 
   return (
-    <div ref={boardRef} className={styles.board} style={{ width: metrics.width, height }}>
+    <div ref={boardRef} className={styles.board} style={{ width: metrics.width, minHeight: contentHeight }}>
       {COLUMNS.map((column, col) => (
         <LaneBackground
           key={column.key}

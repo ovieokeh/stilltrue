@@ -3,7 +3,9 @@
   /* Hidden lanes slide out past the edges. Clip sideways only, so popovers can overflow downward. */
   overflow-x: clip;
   overflow-clip-margin: 24px;
-  transition: height var(--dur) var(--ease-out);
+  /* Fills the sheet; grows past it when the cards need more room. */
+  flex: 1;
+  transition: min-height var(--dur) var(--ease-out);
 }
 
 .backdrop {

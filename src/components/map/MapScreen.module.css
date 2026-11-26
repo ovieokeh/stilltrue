@@ -20,7 +20,11 @@
   margin: 0 auto;
 }
 
+/* The sheet fills the screen above the lane pagination, so a new map doesn't look empty. */
 .sheet {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   padding-block: var(--space-5) 28px;
 }
 
