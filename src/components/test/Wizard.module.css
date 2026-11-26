@@ -30,12 +30,12 @@
 }
 
 .stepBar i[data-on] {
-  background: var(--color-ink);
+  background: var(--color-brand);
 }
 
 .stepBar span {
   margin-left: 10px;
-  color: var(--color-muted);
+  color: var(--color-brand-text);
   font: 500 12px / 1 var(--font-sans);
 }
 

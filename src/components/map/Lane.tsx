@@ -45,7 +45,7 @@ interface LaneHeaderProps extends LanePlacement {
 export function LaneHeader({ x, width, hidden, column, infoOpen, onToggleInfo, onCloseInfo }: LaneHeaderProps) {
   return (
     <div
-      className={cx(styles.header, infoOpen && styles.headerOpen)}
+      className={cx(styles.header, infoOpen && styles.headerOpen, column.key === 'assumptions' && styles.brand)}
       data-hidden={hidden || undefined}
       inert={hidden}
       style={{ width, transform: `translateX(${x}px)` }}

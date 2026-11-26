@@ -155,7 +155,7 @@ export function TestPanel({ doc, tests, startCardId, onShowCard, onEditCard, onP
           <div key={r.id} className={styles.pastItem}>
             <p>{textOf(r.cardId) ?? 'A deleted assumption'}</p>
             <span>
-              {s.from} → {s.to} over {s.weeks} week{s.weeks === 1 ? '' : 's'} · {s.tests} test{s.tests === 1 ? '' : 's'}
+              {s.from} → <em>{s.to}</em> over {s.weeks} week{s.weeks === 1 ? '' : 's'} · {s.tests} test{s.tests === 1 ? '' : 's'}
             </span>
           </div>
         );
@@ -169,7 +169,7 @@ export function TestPanel({ doc, tests, startCardId, onShowCard, onEditCard, onP
     body = (
       <div className={styles.done}>
         <strong>
-          {s.from} → {s.to} over {s.weeks} week{s.weeks === 1 ? '' : 's'}
+          {s.from} → <em>{s.to}</em> over {s.weeks} week{s.weeks === 1 ? '' : 's'}
         </strong>
         <p>
           {s.tests} test{s.tests === 1 ? '' : 's'}, {s.moments} moment{s.moments === 1 ? '' : 's'} noticed. The map still

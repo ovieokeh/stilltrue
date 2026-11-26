@@ -40,9 +40,13 @@
   --color-on-accent: light-dark(#fffefb, #141311);
   --color-accent-soft: color-mix(in srgb, var(--color-accent) 10%, transparent);
 
-  /* Brand (StillTrue amber). Only for pops: the logo and the rating line.
-   * Darker on light for contrast. Never for controls; those use the accent. */
+  /* Brand (StillTrue amber). Only for pops that mark the belief and how true it feels:
+   * the logo, the rating, big assumptions, step labels, the wrap-up. Never for controls;
+   * those use the accent.
+   * --color-brand is for graphics (lines, dots, icons, borders).
+   * --color-brand-text is for words: darker on light so small text passes 4.5:1. */
   --color-brand: light-dark(#b06a2e, #c98245);
+  --color-brand-text: light-dark(#94561f, #c98245);
   /* The brand's own dark block (the coach section), the same in both themes. */
   --color-brand-ink: #1a1916;
   --color-brand-cream: #efeae2;
@@ -51,7 +55,7 @@
   /* Status tints */
   --color-ok: light-dark(#2e6b4f, #8fc7a8);
   --color-ok-soft: color-mix(in srgb, var(--color-ok) 11%, transparent);
-  --color-warn: light-dark(#a2471f, #e3a081);
+  --color-warn: light-dark(#b3261e, #f09a8f);
   --color-warn-soft: color-mix(in srgb, var(--color-warn) 9%, transparent);
 
   /* Elevation */

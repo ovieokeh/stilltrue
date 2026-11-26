@@ -35,3 +35,15 @@
   letter-spacing: var(--tracking-tight);
   white-space: nowrap;
 }
+
+/* Big assumptions carry the brand's amber dot, as on the desktop lane header. */
+.brand::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--color-brand);
+  vertical-align: 2px;
+}

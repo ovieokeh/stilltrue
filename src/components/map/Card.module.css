@@ -35,7 +35,7 @@
 }
 
 .testing {
-  border-color: var(--color-accent);
+  border-color: var(--color-brand);
 }
 
 .testingTag,
@@ -56,8 +56,8 @@
   top: -10px;
   right: 24px;
   border: 0;
-  background: var(--color-accent);
-  color: var(--color-on-accent);
+  background: var(--color-brand-amber);
+  color: var(--color-brand-ink);
 }
 
 /* Shown on hover, on the card's bottom edge (left, clear of the "Long" hint). */

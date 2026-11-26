@@ -28,7 +28,7 @@
 }
 
 .pop {
-  color: var(--color-brand);
+  color: var(--color-brand-text);
   font-family: var(--font-serif);
   font-size: 1.12em;
   font-style: italic;
@@ -148,7 +148,7 @@
 
 .steps span {
   padding-top: 8px;
-  color: var(--color-brand);
+  color: var(--color-brand-text);
   font-size: var(--text-xs);
 }
 
@@ -381,7 +381,7 @@
 
 .footnote {
   margin-left: 2px;
-  color: var(--color-brand);
+  color: var(--color-brand-text);
   font-size: 0.7em;
   line-height: 0;
   text-decoration: none;
