@@ -1,6 +1,7 @@
 /**
  * Testing a big assumption, after Kegan & Lahey: notice it, run small safe tests,
- * record what happens, and rate how true it feels. One assumption at a time.
+ * record what happens, and rate how true it feels. Several assumptions can be tested at once,
+ * but each has at most one run in progress.
  * Stored in the map document, so export/import and undo include it.
  */
 

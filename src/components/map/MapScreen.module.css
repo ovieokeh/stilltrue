@@ -49,3 +49,37 @@
     padding: 0;
   }
 }
+
+/* Lane bars centred under the board, with Fit all beside them. */
+.lanesRow {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: var(--space-3);
+}
+
+.fitAll {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  margin-bottom: 6px;
+  padding: 0 12px;
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-pencil);
+  font: 500 12.5px / 1 var(--font-sans);
+  cursor: pointer;
+}
+
+.fitAll:hover {
+  color: var(--color-ink);
+  border-color: var(--color-line-stronger);
+}
+
+.fitAll[aria-pressed='true'] {
+  border-color: var(--color-ink);
+  background: var(--color-ink);
+  color: var(--color-on-ink);
+}

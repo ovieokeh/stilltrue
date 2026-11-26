@@ -37,14 +37,9 @@ function updateRun(doc: MapDoc, runId: string, change: (run: TestRun) => TestRun
 export function mapReducer(doc: MapDoc, action: MapAction): MapDoc {
   switch (action.type) {
     case 'startTest':
-      // One run at a time: starting a new one ends any other.
-      return {
-        ...doc,
-        tests: [
-          ...(doc.tests ?? []).map((run) => (run.endedAt ? run : { ...run, endedAt: action.run.startedAt })),
-          action.run,
-        ],
-      };
+      // Other assumptions keep testing. An assumption already under test isn't started twice.
+      if (doc.tests?.some((run) => !run.endedAt && run.cardId === action.run.cardId)) return doc;
+      return { ...doc, tests: [...(doc.tests ?? []), action.run] };
 
     case 'addTestEvent':
       return updateRun(doc, action.runId, (run) => ({ ...run, events: [...run.events, action.event] }));

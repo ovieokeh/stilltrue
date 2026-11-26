@@ -68,9 +68,13 @@ export function cleanRuns(value: unknown, cardIds: ReadonlySet<string>): TestRun
     if (!cleaned.endedAt && !cardIds.has(cleaned.cardId)) cleaned.endedAt = lastActivity(cleaned);
     runs.push(cleaned);
   }
-  // Only one active run: keep the newest.
+  // At most one active run per assumption: keep the newest.
   const active = runs.filter((r) => !r.endedAt).sort((a, b) => b.startedAt.localeCompare(a.startedAt));
-  for (const stale of active.slice(1)) stale.endedAt = lastActivity(stale);
+  const seen = new Set<string>();
+  for (const r of active) {
+    if (seen.has(r.cardId)) r.endedAt = lastActivity(r);
+    seen.add(r.cardId);
+  }
   return runs;
 }
 

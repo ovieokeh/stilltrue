@@ -4,7 +4,7 @@ import { mapReducer } from '../map/reducer';
 import { parseMapFile, serializeMap } from '../map/storage';
 import type { MapDoc } from '../map/types';
 import {
-  activeRun,
+  activeRuns,
   checkInCalendar,
   currentRating,
   evidence,
@@ -128,20 +128,27 @@ describe('test logic', () => {
 });
 
 describe('test actions', () => {
-  it('starting a run ends the active one', () => {
+  it('starting a run on another assumption keeps the first one going', () => {
     const next = mapReducer(doc, {
       type: 'startTest',
-      run: { ...run, id: 'r2', startedAt: '2026-11-25T09:00:00.000Z', events: [] },
+      run: { ...run, id: 'r2', cardId: 'a2', startedAt: '2026-11-25T09:00:00.000Z', events: [] },
     });
-    assert.equal(next.tests?.find((r) => r.id === 'r1')?.endedAt, '2026-11-25T09:00:00.000Z');
-    assert.equal(activeRun(next)?.id, 'r2');
+    assert.deepEqual(
+      activeRuns(next).map((r) => r.id),
+      ['r1', 'r2'],
+    );
+  });
+
+  it('does not start a second run on an assumption already under test', () => {
+    const next = mapReducer(doc, { type: 'startTest', run: { ...run, id: 'r2', events: [] } });
+    assert.equal(next, doc);
   });
 
   it('records a result on a test', () => {
     const result = { at: '2026-11-30T12:00:00.000Z', happened: 'Sam delivered.', learned: 'Asking beats doing.', outcome: null, rating: 40 };
     const next = mapReducer(doc, { type: 'updateTest', runId: 'r1', testId: 't2', patch: { result } });
-    assert.equal(currentRating(activeRun(next)!), 40);
-    assert.equal(openTests(activeRun(next)!).length, 0);
+    assert.equal(currentRating(activeRuns(next)[0]), 40);
+    assert.equal(openTests(activeRuns(next)[0]).length, 0);
   });
 
   it('ignores actions for an unknown run', () => {
@@ -155,19 +162,24 @@ describe('saving tests', () => {
     assert.deepEqual(back?.tests, [run]);
   });
 
-  it('drops unreadable events and ends orphaned or extra active runs', () => {
+  it('drops unreadable events and ends orphaned or duplicate active runs', () => {
     const cleaned = cleanRuns(
       [
         { ...run, events: [...run.events, { id: 'x', type: 'moment', at: 'y' }] },
         { ...run, id: 'r0', startedAt: '2026-10-01T00:00:00.000Z' },
+        { ...run, id: 'other', cardId: 'a2', startedAt: '2026-10-02T00:00:00.000Z' },
         { ...run, id: 'gone', cardId: 'missing', startedAt: '2026-11-20T00:00:00.000Z' },
         { id: 'bad' },
       ],
-      new Set(['a1']),
+      new Set(['a1', 'a2']),
     );
-    assert.equal(cleaned.length, 3);
+    assert.equal(cleaned.length, 4);
     assert.equal(cleaned[0].events.length, run.events.length);
-    assert.equal(cleaned.filter((r) => !r.endedAt).length, 1);
+    // One active run per assumption: the older run on a1 ends; the run on a2 keeps going.
+    assert.deepEqual(
+      cleaned.filter((r) => !r.endedAt).map((r) => r.id),
+      ['r1', 'other'],
+    );
     // Ended at its last logged activity, not at its start.
     assert.equal(cleaned.find((r) => r.id === 'gone')?.endedAt, '2026-11-20T10:00:00.000Z');
     // An empty end date counts as missing.

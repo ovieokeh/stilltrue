@@ -9,9 +9,14 @@ export const isMoment = (event: TestEvent): event is Moment => event.type === 'm
 export const isTest = (event: TestEvent): event is TestEntry => event.type === 'test';
 export const isCheckIn = (event: TestEvent): event is CheckIn => event.type === 'checkin';
 
-/** The run in progress, if any. Only one runs at a time. */
-export function activeRun(doc: MapDoc): TestRun | null {
-  return doc.tests?.find((run) => !run.endedAt) ?? null;
+/** Runs in progress, oldest first. Several can run at once, one per assumption. */
+export function activeRuns(doc: MapDoc): TestRun[] {
+  return (doc.tests ?? []).filter((run) => !run.endedAt).sort((a, b) => a.startedAt.localeCompare(b.startedAt));
+}
+
+/** The run in progress for one assumption, if any. */
+export function runFor(doc: MapDoc, cardId: string): TestRun | null {
+  return doc.tests?.find((run) => !run.endedAt && run.cardId === cardId) ?? null;
 }
 
 /** Finished runs, most recent first. */

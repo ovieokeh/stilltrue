@@ -2,26 +2,27 @@
 
 import { useCallback, useLayoutEffect, useRef } from 'react';
 import { IconButton } from '@/components/ui/IconButton';
-import { CloseIcon, FlaskIcon, PlusIcon } from '@/components/ui/icons';
+import { ArrowLeftIcon, ArrowRightIcon, CloseIcon, FlaskIcon, PlusIcon } from '@/components/ui/icons';
 import { cx } from '@/lib/cx';
 import { LONG_CARD_CHARS } from '@/lib/map/geometry';
 import type { MapCard } from '@/lib/map/types';
 import { ReviewBadge } from '../ReviewBadge';
 import styles from './PhoneCard.module.css';
 
-export type PhoneCardTone = 'default' | 'lit' | 'dim';
+/** A link sentence, e.g. "Because of 2 worries". `ask` marks one that asks for the first link. */
+export interface PhoneLink {
+  text: string;
+  ask: boolean;
+}
 
 interface PhoneCardProps {
   card: MapCard;
   label: string;
   placeholder: string;
-  /** Links from the previous lane. */
-  inCount: number;
-  /** Links to the next lane. */
-  outCount: number;
-  prevLabel?: string;
-  nextLabel?: string;
-  tone: PhoneCardTone;
+  /** How it connects to the lane before. Null shows nothing. */
+  back: PhoneLink | null;
+  /** How it connects to the lane after. Null shows nothing. */
+  forward: PhoneLink | null;
   reviewCount: number;
   spotlit: boolean;
   /** This big assumption is being tested. */
@@ -31,25 +32,23 @@ interface PhoneCardProps {
   onOpenReviews: (id: string) => void;
   registerTextarea: (id: string, element: HTMLTextAreaElement | null) => void;
   onText: (id: string, text: string) => void;
-  onTraceBack: (id: string) => void;
-  onTraceForward: (id: string) => void;
-  onConnect: (id: string) => void;
+  /** Shows the card's chain. */
+  onBack: (id: string) => void;
+  /** Opens the sheet for choosing its links in the lane after. */
+  onForward: (id: string) => void;
   onRemove: (id: string) => void;
 }
 
 /**
- * A card in the one-lane phone view. Grows to fit its text.
- * The chips count links to neighboring lanes; tapping one traces this card's chain there.
+ * A card in the one-lane phone view. Grows to fit its text; tap the text to edit it.
+ * Where it comes from sits above the text, where it leads sits below, each as a short sentence.
  */
 export function PhoneCard({
   card,
   label,
   placeholder,
-  inCount,
-  outCount,
-  prevLabel,
-  nextLabel,
-  tone,
+  back,
+  forward,
   reviewCount,
   spotlit,
   testing,
@@ -57,9 +56,8 @@ export function PhoneCard({
   onOpenReviews,
   registerTextarea,
   onText,
-  onTraceBack,
-  onTraceForward,
-  onConnect,
+  onBack,
+  onForward,
   onRemove,
 }: PhoneCardProps) {
   const textarea = useRef<HTMLTextAreaElement | null>(null);
@@ -80,14 +78,23 @@ export function PhoneCard({
     element.style.height = `${element.scrollHeight}px`;
   }, [card.text]);
 
-  const lit = tone === 'lit';
+  const long = card.text.trim().length > LONG_CARD_CHARS;
+  const showTest = !!onTest && (testing || !!card.text.trim());
 
   return (
-    <article
-      className={cx(styles.card, lit && styles.lit, tone === 'dim' && styles.dim, spotlit && styles.spotlit)}
-      data-card-id={card.id}
-    >
+    <article className={cx(styles.card, !back && styles.noBack, spotlit && styles.spotlit)} data-card-id={card.id}>
       {reviewCount > 0 ? <ReviewBadge count={reviewCount} onOpen={() => onOpenReviews(card.id)} /> : null}
+      {back ? (
+        <button
+          type="button"
+          className={styles.link}
+          aria-label={`${back.text}: show the chain`}
+          onClick={() => onBack(card.id)}
+        >
+          <ArrowLeftIcon size={12} />
+          <span>{back.text}</span>
+        </button>
+      ) : null}
       <textarea
         ref={setRef}
         rows={1}
@@ -101,56 +108,36 @@ export function PhoneCard({
         <CloseIcon size={11} />
       </IconButton>
 
-      <div className={styles.footer}>
-        {inCount > 0 && prevLabel ? (
-          <button
-            type="button"
-            className={cx(styles.chip, lit && styles.hot)}
-            aria-label={`Trace back to ${inCount} linked in ${prevLabel}`}
-            onClick={() => onTraceBack(card.id)}
-          >
-            <span>← {inCount}</span>
-          </button>
-        ) : null}
-        {card.text.trim().length > LONG_CARD_CHARS ? (
-          <span className={styles.longHint} title="Long cards often hold two ideas. Consider splitting this one.">
-            Long
-          </span>
-        ) : null}
-        {onTest && (testing || card.text.trim()) ? (
-          <button
-            type="button"
-            className={cx(styles.test, testing && styles.testing)}
-            onClick={() => onTest(card.id)}
-          >
-            <FlaskIcon size={12} />
-            {testing ? 'Testing' : 'Test this'}
-          </button>
-        ) : null}
-        <span className={styles.spacer} />
-        {outCount > 0 && nextLabel ? (
-          <button
-            type="button"
-            className={cx(styles.chip, lit && styles.hot)}
-            aria-label={`Trace forward to ${outCount} linked in ${nextLabel}`}
-            onClick={() => onTraceForward(card.id)}
-          >
-            <span>{outCount} →</span>
-          </button>
-        ) : null}
-        {nextLabel ? (
-          <button
-            type="button"
-            className={styles.connect}
-            aria-label={`Connect to ${nextLabel}`}
-            onClick={() => onConnect(card.id)}
-          >
-            <span>
-              <PlusIcon size={12} />
+      {long || showTest || forward ? (
+        <div className={styles.footer}>
+          {long ? (
+            <span className={styles.longHint} title="Long cards often hold two ideas. Consider splitting this one.">
+              Long
             </span>
-          </button>
-        ) : null}
-      </div>
+          ) : null}
+          {showTest ? (
+            <button type="button" className={cx(styles.test, testing && styles.testing)} onClick={() => onTest?.(card.id)}>
+              <FlaskIcon size={12} />
+              {testing ? 'Testing' : 'Test this'}
+            </button>
+          ) : null}
+          <span className={styles.spacer} />
+          {forward ? (
+            <button
+              type="button"
+              className={cx(styles.link, forward.ask && styles.ask)}
+              aria-label={forward.ask ? undefined : `${forward.text}: show or change`}
+              onClick={() => onForward(card.id)}
+            >
+              {forward.ask ? <PlusIcon size={12} /> : null}
+              <span>{forward.text}</span>
+              {forward.ask ? null : <ArrowRightIcon size={12} />}
+            </button>
+          ) : null}
+        </div>
+      ) : (
+        <div className={styles.end} />
+      )}
     </article>
   );
 }

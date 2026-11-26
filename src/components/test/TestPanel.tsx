@@ -72,8 +72,9 @@ function trend(run: TestRun): string {
 }
 
 /**
- * The test loop for one big assumption, beside the map (full screen on phones).
- * Views: no assumptions yet → choose one and start → active run → wrap-up after finishing.
+ * The test loop beside the map (a bottom sheet on phones). Several assumptions can be
+ * tested at once; tabs switch between them. Views: no assumptions yet → choose one and
+ * start → a run in progress → wrap-up after finishing.
  */
 export function TestPanel({ doc, tests, startCardId, onShowCard, onEditCard, onPreview, onClose }: TestPanelProps) {
   // However the panel closes, stop any preview: a hovered card never gets its mouse-leave.
@@ -89,7 +90,17 @@ export function TestPanel({ doc, tests, startCardId, onShowCard, onEditCard, onP
           onBlur: () => onPreview(null),
         }
       : {};
-  const { run, past } = tests;
+  const { runs, past } = tests;
+  // The run on show, or 'new' to start testing another assumption. null shows the first run.
+  const runOfCard = (cardId: string | null) => (cardId ? (runs.find((r) => r.cardId === cardId)?.id ?? 'new') : null);
+  const [selected, setSelected] = useState<string | null>(() => runOfCard(startCardId));
+  // Opening the panel from another card's "Test this" while it's open switches to that card.
+  useEffect(() => {
+    if (startCardId) setSelected(runOfCard(startCardId));
+    // Only react to a new card, not to runs changing.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startCardId]);
+  const run = selected === 'new' ? null : (runs.find((r) => r.id === selected) ?? runs[0] ?? null);
   // On phones: a sheet you can drag between full, half and peek. Showing a card drops it to peek.
   const sheet = useSheetDrag<HTMLElement>({ detents: ['full', 'half', 'peek'], initial: 'full', onDismiss: onClose });
   const showCard = (id: string) => {
@@ -110,7 +121,9 @@ export function TestPanel({ doc, tests, startCardId, onShowCard, onEditCard, onP
   const [ratingInfoOpen, setRatingInfoOpen] = useState(false);
   const stats = run ? evidence(run) : null!;
   const textOf = (cardId: string) => doc.cards.find((c) => c.id === cardId)?.text.trim() ?? null;
-  const pick = chosen && assumptions.some((a) => a.id === chosen) ? chosen : (assumptions[0]?.id ?? null);
+  // Each assumption has at most one test in progress; only the others can be started.
+  const untested = assumptions.filter((a) => !runs.some((r) => r.cardId === a.id));
+  const pick = chosen && untested.some((a) => a.id === chosen) ? chosen : (untested[0]?.id ?? null);
   const finished = finishedId ? past.find((r) => r.id === finishedId) : undefined;
 
   const addToCalendar = (r: TestRun) =>
@@ -152,7 +165,7 @@ export function TestPanel({ doc, tests, startCardId, onShowCard, onEditCard, onP
               divided: true,
               danger: true,
               onSelect: () => {
-                if (window.confirm('Stop testing this assumption? Its history stays under Past tests.')) tests.stop();
+                if (window.confirm('Stop testing this assumption? Its history stays under Past tests.')) tests.stop(run.id);
               },
             },
           ]}
@@ -199,8 +212,15 @@ export function TestPanel({ doc, tests, startCardId, onShowCard, onEditCard, onP
               Update the map
             </button>
           ) : null}
-          <button type="button" className={styles.secondary} onClick={() => setFinishedId(null)}>
-            Test another
+          <button
+            type="button"
+            className={styles.secondary}
+            onClick={() => {
+              setFinishedId(null);
+              setSelected(null);
+            }}
+          >
+            {runs.length ? 'Back to your tests' : 'Test another'}
           </button>
         </div>
       </div>
@@ -211,7 +231,15 @@ export function TestPanel({ doc, tests, startCardId, onShowCard, onEditCard, onP
     body = (
       <>
         <div>
-          <h3 className={styles.label}>Big assumption</h3>
+          <div className={styles.labelRow}>
+            <h3 className={styles.label}>Big assumption</h3>
+            {untested.length ? (
+              <button type="button" className={styles.another} onClick={() => setSelected('new')}>
+                <PlusIcon size={10} />
+                Test another
+              </button>
+            ) : null}
+          </div>
           {text !== null ? (
             <button
               type="button"
@@ -299,9 +327,15 @@ export function TestPanel({ doc, tests, startCardId, onShowCard, onEditCard, onP
           </button>
         </div>
 
-        <TestTimeline run={run} onRecord={(testId) => setDialog({ kind: 'record', testId })} onRemove={tests.removeEvent} />
+        <TestTimeline
+          run={run}
+          onRecord={(testId) => setDialog({ kind: 'record', testId })}
+          onRemove={(eventId) => tests.removeEvent(run.id, eventId)}
+        />
       </>
     );
+  } else if (assumptions.length > 0 && untested.length === 0) {
+    body = <p className={styles.empty}>Every big assumption on the map is already being tested.</p>;
   } else if (assumptions.length === 0) {
     body = (
       <>
@@ -312,10 +346,14 @@ export function TestPanel({ doc, tests, startCardId, onShowCard, onEditCard, onP
   } else {
     body = (
       <>
-        {assumptions.length > 1 ? (
+        {untested.length > 1 ? (
           <fieldset className={styles.pick}>
-            <legend className={styles.question}>Which assumption, if it turned out false, would change the most?</legend>
-            {assumptions.map((card) => (
+            <legend className={styles.question}>
+              {runs.length
+                ? 'Which assumption do you want to test alongside?'
+                : 'Which assumption, if it turned out false, would change the most?'}
+            </legend>
+            {untested.map((card) => (
               <label key={card.id} className={styles.option} {...previewProps(card.id)}>
                 <input type="radio" name="assumption" checked={pick === card.id} onChange={() => setChosen(card.id)} />
                 <span>{card.text}</span>
@@ -323,14 +361,19 @@ export function TestPanel({ doc, tests, startCardId, onShowCard, onEditCard, onP
             ))}
           </fieldset>
         ) : (
-          <div {...previewProps(assumptions[0].id)}>
+          <div {...previewProps(untested[0].id)}>
             <h3 className={styles.label}>Big assumption</h3>
-            <p className={styles.assumptionText}>{assumptions[0].text}</p>
+            <p className={styles.assumptionText}>{untested[0].text}</p>
           </div>
         )}
         <RatingSlider label="How true does it feel today?" value={startRating} onChange={setStartRating} />
         <div>
-          <button type="button" className={styles.primary} disabled={!pick} onClick={() => pick && tests.start(pick, startRating)}>
+          <button
+            type="button"
+            className={styles.primary}
+            disabled={!pick}
+            onClick={() => pick && setSelected(tests.start(pick, startRating))}
+          >
             Start noticing
           </button>
         </div>
@@ -341,25 +384,56 @@ export function TestPanel({ doc, tests, startCardId, onShowCard, onEditCard, onP
 
   const recordTest = dialog?.kind === 'record' && run ? openTests(run).find((t) => t.id === dialog.testId) : undefined;
 
+  // Tabs for the assumptions under test. Shown when there's more than one, or while starting another.
+  const tabs =
+    !finished && (runs.length > 1 || (runs.length > 0 && !run)) ? (
+      <div className={styles.runTabs} role="tablist" aria-label="Assumptions under test">
+        {runs.map((r) => (
+          <button
+            key={r.id}
+            type="button"
+            role="tab"
+            aria-selected={run?.id === r.id}
+            className={styles.runTab}
+            title={textOf(r.cardId) ?? undefined}
+            onClick={() => setSelected(r.id)}
+            {...previewProps(r.cardId)}
+          >
+            {isCheckInDue(r) ? <i className={styles.runDue} aria-label="Check-in due" /> : null}
+            <span>{textOf(r.cardId) || 'A deleted assumption'}</span>
+          </button>
+        ))}
+        {!run ? (
+          <span role="tab" aria-selected="true" className={styles.runTab}>
+            <PlusIcon size={10} />
+            <span>New test</span>
+          </span>
+        ) : null}
+      </div>
+    ) : null;
+
   return (
     <aside ref={sheet.sheetRef} className={styles.panel} style={sheet.style} aria-label="Test">
       <div className={styles.grab} {...sheet.grabProps}>
         <SheetHandle />
         {header}
       </div>
+      {tabs}
       <div className={cx(styles.body, run && !finished && styles.withBar)}>{body}</div>
 
-      {dialog?.kind === 'notice' ? <NoticeDialog onSave={tests.logMoment} onClose={() => setDialog(null)} /> : null}
+      {dialog?.kind === 'notice' && run ? (
+        <NoticeDialog onSave={(kind, text) => tests.logMoment(run.id, kind, text)} onClose={() => setDialog(null)} />
+      ) : null}
       {dialog?.kind === 'plan' && run ? (
-        <PlanWizard doc={doc} cardId={run.cardId} onSave={tests.planTest} onClose={() => setDialog(null)} />
+        <PlanWizard doc={doc} cardId={run.cardId} onSave={(plan) => tests.planTest(run.id, plan)} onClose={() => setDialog(null)} />
       ) : null}
       {recordTest && run ? (
         <RecordWizard
           doc={doc}
           run={run}
           test={recordTest}
-          onSave={(result) => tests.recordResult(recordTest.id, result)}
-          onSkip={() => tests.skipTest(recordTest.id)}
+          onSave={(result) => tests.recordResult(run.id, recordTest.id, result)}
+          onSkip={() => tests.skipTest(run.id, recordTest.id)}
           onClose={() => setDialog(null)}
         />
       ) : null}
@@ -369,7 +443,7 @@ export function TestPanel({ doc, tests, startCardId, onShowCard, onEditCard, onP
           run={run}
           assumption={textOf(run.cardId) ?? ''}
           onFinish={(input) => {
-            tests.checkIn(input);
+            tests.checkIn(run.id, input);
             if (input.next === 'done') setFinishedId(run.id);
             // Opening the plan dialog right after this one closes.
             if (input.next === 'bigger') requestAnimationFrame(() => setDialog({ kind: 'plan' }));

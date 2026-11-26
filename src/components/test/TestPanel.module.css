@@ -60,6 +60,85 @@
   overscroll-behavior: contain;
 }
 
+/* Tabs for the assumptions under test, when there's more than one. */
+.runTabs {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  margin: var(--space-3) var(--space-4) 0;
+  padding: 3px;
+  overflow-x: auto;
+  border-radius: var(--radius-pill);
+  background: var(--color-hover);
+  scrollbar-width: none;
+}
+
+.runTab {
+  display: inline-flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 96px;
+  height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-pencil);
+  font: 500 13px / 1 var(--font-sans);
+  cursor: pointer;
+  transition:
+    background var(--dur-fast),
+    color var(--dur-fast);
+}
+
+.runTab span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.runTab[aria-selected='true'] {
+  background: var(--color-sheet);
+  color: var(--color-ink);
+  box-shadow: var(--shadow-card);
+}
+
+.runDue {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent);
+}
+
+.labelRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.another {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  margin: -8px -6px 0 0;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-accent);
+  font: 500 12px / 1 var(--font-sans);
+  cursor: pointer;
+}
+
+.another:hover {
+  background: var(--color-accent-soft);
+}
+
 .label {
   margin: 0 0 6px;
   color: var(--color-muted);

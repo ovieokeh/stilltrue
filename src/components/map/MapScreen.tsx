@@ -13,7 +13,8 @@ import { Sheet } from '@/components/ui/Sheet';
 import { Toast } from '@/components/ui/Toast';
 import { cx } from '@/lib/cx';
 import { COLUMNS } from '@/lib/map/columns';
-import { boardMetrics, lineage, PHONE_MAX_WIDTH, windowStartFor } from '@/lib/map/geometry';
+import { FitIcon } from '@/components/ui/icons';
+import { boardMetrics, fitAllMetrics, fitsAllLanes, lineage, PHONE_MAX_WIDTH, windowStartFor } from '@/lib/map/geometry';
 import type { HistoryMeta } from '@/lib/map/history';
 import type { MapAction } from '@/lib/map/reducer';
 import { useMapDoc, type HistoryListener } from '@/lib/map/useMapDoc';
@@ -69,6 +70,8 @@ export function MapScreen() {
   const tests = useTests(doc, dispatch);
   const [areaRef, areaWidth] = useElementWidth<HTMLDivElement>();
   const [windowStart, setWindowStart] = useState(0);
+  /** Laptop: show all five lanes at once, narrower. */
+  const [fitAll, setFitAll] = useState(false);
   // The right-hand panel: Refine or Test. Opening one closes the other.
   const [panel, setPanel] = useState<'refine' | 'test' | null>(null);
   const [testStartCard, setTestStartCard] = useState<string | null>(null);
@@ -87,10 +90,11 @@ export function MapScreen() {
   useUndoShortcuts(undo, redo);
 
   const isPhone = areaWidth > 0 && areaWidth < PHONE_MAX_WIDTH;
-  const metrics = useMemo(
-    () => (areaWidth > 0 && !isPhone ? boardMetrics(areaWidth - 2 * SHEET_PADDING_X, windowStart) : null),
-    [areaWidth, isPhone, windowStart],
-  );
+  const boardWidth = areaWidth - 2 * SHEET_PADDING_X;
+  const metrics = useMemo(() => {
+    if (areaWidth <= 0 || isPhone) return null;
+    return fitAll ? fitAllMetrics(boardWidth) : boardMetrics(boardWidth, windowStart);
+  }, [areaWidth, boardWidth, fitAll, isPhone, windowStart]);
 
   const showToast = useCallback((message: string) => setToast({ key: Date.now(), message }), []);
   const hideToast = useCallback(() => setToast(null), []);
@@ -212,7 +216,8 @@ export function MapScreen() {
     [showCard],
   );
 
-  const checkInDue = !!tests.run && isCheckInDue(tests.run);
+  const checkInDue = tests.runs.some((run) => isCheckInDue(run));
+  const testingCardIds = useMemo(() => new Set(tests.runs.map((r) => r.cardId)), [tests.runs]);
 
   const applyReview = useCallback(
     (review: Review) => {
@@ -222,9 +227,23 @@ export function MapScreen() {
   );
 
   const history = { undoLabel, redoLabel, onUndo: undo, onRedo: redo };
+  // Under the board: the lane bars, and Fit all when not every lane fits.
+  // In Fit all, the bars all show as visible and don't move anything (hovering would otherwise jump).
   const minimap =
-    metrics && metrics.count < COLUMNS.length ? (
-      <LaneMinimap start={metrics.start} count={metrics.count} onShow={showLane} />
+    metrics && !fitsAllLanes(boardWidth) ? (
+      <div className={styles.lanesRow}>
+        <LaneMinimap start={metrics.start} count={metrics.count} onShow={fitAll ? () => {} : showLane} />
+        <button
+          type="button"
+          className={styles.fitAll}
+          aria-pressed={fitAll}
+          title={fitAll ? 'Back to the usual lane width' : 'Show all five lanes at once'}
+          onClick={() => setFitAll((on) => !on)}
+        >
+          <FitIcon size={14} />
+          Fit all
+        </button>
+      </div>
     ) : null;
 
   return (
@@ -276,7 +295,7 @@ export function MapScreen() {
               reviewCounts={reviewCounts}
               spotlight={spotlight}
               onOpenReviews={openReviewsFor}
-              testingCardId={tests.run?.cardId ?? null}
+              testingCardIds={testingCardIds}
               onTest={openTest}
               history={history}
             />
@@ -291,7 +310,7 @@ export function MapScreen() {
                 reviewCounts={reviewCounts}
                 spotlight={spotlight}
                 onOpenReviews={openReviewsFor}
-                testingCardId={tests.run?.cardId ?? null}
+                testingCardIds={testingCardIds}
                 onTest={openTest}
               />
             </Sheet>

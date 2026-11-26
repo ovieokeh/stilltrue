@@ -31,9 +31,9 @@
   bottom: 0;
   z-index: 5;
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
-  padding: 0 var(--space-2) calc(var(--space-2) + env(safe-area-inset-bottom));
+  padding: var(--space-2) var(--space-2) calc(var(--space-2) + env(safe-area-inset-bottom));
   background: linear-gradient(to top, var(--color-sheet) 70%, transparent);
 }
 
@@ -41,12 +41,42 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: 8px;
   height: 48px;
   border: 1px dashed var(--color-line-strong);
   border-radius: 10px;
   background: transparent;
-  color: var(--color-muted);
+  color: var(--color-pencil);
+  font: 500 14px / 1 var(--font-sans);
   cursor: pointer;
+}
+
+/* The lane bars, with the whole-map button after them. Centred on the undo and redo buttons. */
+.bars {
+  display: flex;
+  align-items: center;
+}
+
+.bars nav {
+  padding-top: 0;
+}
+
+.overviewButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-pencil);
+  cursor: pointer;
+}
+
+.overviewButton:hover {
+  color: var(--color-ink);
 }
 
 @keyframes lane-in {

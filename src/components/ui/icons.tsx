@@ -46,6 +46,42 @@ export function ArrowRightIcon(props: IconProps) {
   );
 }
 
+export function ArrowLeftIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M13 8H3M7 4L3 8l4 4" />
+    </Icon>
+  );
+}
+
+/** Five lanes side by side: the whole map. */
+export function LanesIcon(props: IconProps) {
+  return (
+    <Icon strokeWidth={1.4} {...props}>
+      <rect x="1.5" y="2.5" width="3" height="11" rx="1" />
+      <rect x="6.5" y="2.5" width="3" height="11" rx="1" />
+      <rect x="11.5" y="2.5" width="3" height="11" rx="1" />
+    </Icon>
+  );
+}
+
+/** Four corners: fit everything in view. */
+export function FitIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M6 2H2v4M10 2h4v4M6 14H2v-4M10 14h4v-4" />
+    </Icon>
+  );
+}
+
+export function MinusIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M3 8h10" />
+    </Icon>
+  );
+}
+
 export function ChevronLeftIcon(props: IconProps) {
   return (
     <Icon {...props}>

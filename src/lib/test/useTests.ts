@@ -5,7 +5,7 @@ import { createId } from '../id';
 import type { MapAction } from '../map/reducer';
 import type { MapDoc } from '../map/types';
 import type { MapDispatch } from '../map/useMapDoc';
-import { activeRun, pastRuns } from './logic';
+import { activeRuns, pastRuns } from './logic';
 import type { Moment, NextStep, Outcome, TestPlan } from './types';
 
 export interface ResultInput {
@@ -28,14 +28,14 @@ const now = () => new Date().toISOString();
 
 /**
  * The test loop's operations, each one undoable map step.
- * Reads the active run (one at a time) and finished runs from the map.
+ * Reads the runs in progress (several at once, one per assumption) and finished runs.
+ * Every operation on a run names it by id.
  */
 export function useTests(doc: MapDoc, dispatch: MapDispatch) {
-  const run = activeRun(doc);
+  const runs = useMemo(() => activeRuns(doc), [doc]);
   const past = useMemo(() => pastRuns(doc), [doc]);
 
   return useMemo(() => {
-    const onRun = (fn: (runId: string) => void) => () => run && fn(run.id);
     const moment = (kind: Moment['kind'], text: string, at = now()): Moment => ({
       id: createId(),
       type: 'moment',
@@ -45,84 +45,74 @@ export function useTests(doc: MapDoc, dispatch: MapDispatch) {
     });
 
     return {
-      run,
+      runs,
       past,
 
-      start(cardId: string, rating: number) {
+      /** Starts testing an assumption and returns the new run's id. */
+      start(cardId: string, rating: number): string {
+        const id = createId();
+        dispatch(
+          { type: 'startTest', run: { id, cardId, startedAt: now(), startRating: rating, events: [], endedAt: null } },
+          { label: 'start test' },
+        );
+        return id;
+      },
+
+      logMoment(runId: string, kind: Moment['kind'], text: string) {
+        dispatch({ type: 'addTestEvent', runId, event: moment(kind, text) }, { label: 'log moment' });
+      },
+
+      planTest(runId: string, plan: TestPlan) {
         dispatch(
           {
-            type: 'startTest',
-            run: { id: createId(), cardId, startedAt: now(), startRating: rating, events: [], endedAt: null },
+            type: 'addTestEvent',
+            runId,
+            event: { id: createId(), type: 'test', at: now(), plan, result: null, skipped: false },
           },
-          { label: 'start test' },
+          { label: 'plan test' },
         );
       },
 
-      logMoment(kind: Moment['kind'], text: string) {
-        onRun((runId) =>
-          dispatch({ type: 'addTestEvent', runId, event: moment(kind, text) }, { label: 'log moment' }),
-        )();
+      recordResult(runId: string, testId: string, result: ResultInput) {
+        dispatch(
+          { type: 'updateTest', runId, testId, patch: { result: { at: now(), ...result } } },
+          { label: 'record result' },
+        );
       },
 
-      planTest(plan: TestPlan) {
-        onRun((runId) =>
-          dispatch(
-            {
-              type: 'addTestEvent',
-              runId,
-              event: { id: createId(), type: 'test', at: now(), plan, result: null, skipped: false },
-            },
-            { label: 'plan test' },
-          ),
-        )();
+      skipTest(runId: string, testId: string) {
+        dispatch({ type: 'updateTest', runId, testId, patch: { skipped: true } }, { label: 'skip test' });
       },
 
-      recordResult(testId: string, result: ResultInput) {
-        onRun((runId) =>
-          dispatch(
-            { type: 'updateTest', runId, testId, patch: { result: { at: now(), ...result } } },
-            { label: 'record result' },
-          ),
-        )();
-      },
-
-      skipTest(testId: string) {
-        onRun((runId) =>
-          dispatch({ type: 'updateTest', runId, testId, patch: { skipped: true } }, { label: 'skip test' }),
-        )();
-      },
-
-      removeEvent(eventId: string) {
-        onRun((runId) => dispatch({ type: 'removeTestEvent', runId, eventId }, { label: 'remove entry' }))();
+      removeEvent(runId: string, eventId: string) {
+        dispatch({ type: 'removeTestEvent', runId, eventId }, { label: 'remove entry' });
       },
 
       /** The weekly check-in, saved as one step. */
-      checkIn(input: CheckInInput) {
-        onRun((runId) => {
-          const at = now();
-          const actions: MapAction[] = [];
-          if (input.moment?.text.trim()) {
-            actions.push({ type: 'addTestEvent', runId, event: moment(input.moment.kind, input.moment.text, at) });
-          }
-          if (input.result) {
-            const { testId, ...result } = input.result;
-            actions.push({ type: 'updateTest', runId, testId, patch: { result: { at, ...result } } });
-          }
-          actions.push({
-            type: 'addTestEvent',
-            runId,
-            event: { id: createId(), type: 'checkin', at, rating: input.rating, next: input.next },
-          });
-          if (input.next === 'done') actions.push({ type: 'endTest', runId, at });
-          dispatch({ type: 'batch', actions }, { label: 'check in' });
-        })();
+      checkIn(runId: string, input: CheckInInput) {
+        const at = now();
+        const actions: MapAction[] = [];
+        if (input.moment?.text.trim()) {
+          actions.push({ type: 'addTestEvent', runId, event: moment(input.moment.kind, input.moment.text, at) });
+        }
+        if (input.result) {
+          const { testId, ...result } = input.result;
+          actions.push({ type: 'updateTest', runId, testId, patch: { result: { at, ...result } } });
+        }
+        actions.push({
+          type: 'addTestEvent',
+          runId,
+          event: { id: createId(), type: 'checkin', at, rating: input.rating, next: input.next },
+        });
+        if (input.next === 'done') actions.push({ type: 'endTest', runId, at });
+        dispatch({ type: 'batch', actions }, { label: 'check in' });
       },
 
-      stop() {
-        onRun((runId) => dispatch({ type: 'endTest', runId, at: now() }, { label: 'stop testing' }))();
+      stop(runId: string) {
+        dispatch({ type: 'endTest', runId, at: now() }, { label: 'stop testing' });
       },
     };
-  }, [dispatch, past, run]);
+  }, [dispatch, past, runs]);
 }
 
 export type TestsState = ReturnType<typeof useTests>;

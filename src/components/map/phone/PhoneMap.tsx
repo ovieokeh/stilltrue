@@ -1,20 +1,22 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type PointerEvent } from 'react';
-import { PlusIcon } from '@/components/ui/icons';
+import { LanesIcon, PlusIcon } from '@/components/ui/icons';
 import { Sheet } from '@/components/ui/Sheet';
 import { createId } from '@/lib/id';
+import { LANE_WORDS, linkPhrase } from '@/lib/map/chain';
 import { COLUMNS, LAST_COLUMN } from '@/lib/map/columns';
-import { columnIds, lineage } from '@/lib/map/geometry';
+import { columnIds } from '@/lib/map/geometry';
 import type { MapAction } from '@/lib/map/reducer';
 import type { MapCard, MapDoc } from '@/lib/map/types';
 import { LaneMinimap } from '../LaneMinimap';
 import { RedoButton, UndoButton, type UndoRedoProps } from '../UndoRedo';
 import { useCardFocus } from '../useCardFocus';
-import { ConnectSheet } from './ConnectSheet';
 import { LaneStepper } from './LaneStepper';
-import { PhoneCard, type PhoneCardTone } from './PhoneCard';
-import { TracePill } from './TracePill';
+import { LinkSheet } from './LinkSheet';
+import { NewCardSheet } from './NewCardSheet';
+import { PhoneCard } from './PhoneCard';
+import { PhoneOverview } from './PhoneOverview';
 import styles from './PhoneMap.module.css';
 
 /** Horizontal travel (px) that counts as a swipe between lanes. */
@@ -27,8 +29,8 @@ interface PhoneMapProps {
   /** A card to show and ring briefly; the view switches to its lane. */
   spotlight: string | null;
   onOpenReviews: (cardId: string) => void;
-  /** The big assumption being tested, if any. */
-  testingCardId: string | null;
+  /** Big assumptions being tested now. */
+  testingCardIds: ReadonlySet<string>;
   /** Opens the Test panel for a big assumption. */
   onTest: (cardId: string) => void;
   /** Undo and redo sit either side of the lane bars, within thumb reach. */
@@ -38,8 +40,9 @@ interface PhoneMapProps {
 /**
  * The map on a phone: one lane at a time.
  * Swipe or use the arrows to change lanes.
- * Chips on a card trace its chain into the neighboring lane.
- * The "+" opens a sheet for linking to cards in the next lane.
+ * Each card says how it connects, as a sentence: tap the one below to choose its links in the
+ * next lane, or the one above to see its chain on the whole map ("Your map").
+ * The dashed button adds a card by asking the lane's question.
  */
 export function PhoneMap({
   doc,
@@ -47,21 +50,24 @@ export function PhoneMap({
   reviewCounts,
   spotlight,
   onOpenReviews,
-  testingCardId,
+  testingCardIds,
   onTest,
   history,
 }: PhoneMapProps) {
   const [lane, setLane] = useState(0);
   const [direction, setDirection] = useState<1 | -1>(1);
-  const [trace, setTrace] = useState<string | null>(null);
-  const [connectFrom, setConnectFrom] = useState<string | null>(null);
+  const [linkFrom, setLinkFrom] = useState<string | null>(null);
+  const [adding, setAdding] = useState<{ col: number; ticked: string[] } | null>(null);
+  const [overview, setOverview] = useState<{ pick: string | null } | null>(null);
+  const [flashId, setFlashId] = useState<string | null>(null);
   const [infoOpen, setInfoOpen] = useState(false);
   const swipe = useRef<{ x: number; y: number } | null>(null);
-  const { registerTextarea, requestFocus } = useCardFocus(doc.cards);
+  const flashTimer = useRef(0);
+  const { registerTextarea } = useCardFocus(doc.cards);
 
   const byId = useMemo(() => new Map(doc.cards.map((card) => [card.id, card])), [doc.cards]);
   const ids = columnIds(doc.cards, lane);
-  const traced = useMemo(() => (trace && byId.has(trace) ? lineage(doc.links, trace) : null), [byId, doc.links, trace]);
+  const cardsIn = (col: number) => columnIds(doc.cards, col).map((id) => byId.get(id) as MapCard);
 
   const goTo = useCallback(
     (col: number) => {
@@ -73,21 +79,37 @@ export function PhoneMap({
     [lane],
   );
 
-  const addCard = useCallback(
-    (col: number, linkFrom?: string) => {
-      const id = createId();
-      requestFocus(id);
-      dispatch({ type: 'addCard', id, col, link: linkFrom ? { id: createId(), from: linkFrom } : undefined });
-      goTo(col);
-    },
-    [dispatch, goTo, requestFocus],
-  );
+  /** Scrolls a card into view and rings it briefly. */
+  const flash = useCallback((id: string) => {
+    setFlashId(id);
+    window.clearTimeout(flashTimer.current);
+    flashTimer.current = window.setTimeout(() => setFlashId(null), 1600);
+    requestAnimationFrame(() =>
+      document.querySelector(`[data-card-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }),
+    );
+  }, []);
+  useEffect(() => () => window.clearTimeout(flashTimer.current), []);
+
+  /** Adds a card with its text and links to cards in the lane before, as one undo step. */
+  const addCard = (col: number, text: string, from: string[]) => {
+    const id = createId();
+    dispatch({
+      type: 'batch',
+      actions: [
+        { type: 'addCard', id, col, text },
+        ...from.map((source): MapAction => ({ type: 'addLink', id: createId(), from: source, to: id })),
+      ],
+    });
+    goTo(col);
+    flash(id);
+  };
 
   // Showing a card from elsewhere (e.g. the Refine panel) switches to its lane.
   useEffect(() => {
     if (!spotlight) return;
     const card = byId.get(spotlight);
     if (!card) return;
+    setOverview(null);
     goTo(card.col);
     requestAnimationFrame(() =>
       document.querySelector(`[data-card-id="${CSS.escape(spotlight)}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }),
@@ -96,16 +118,13 @@ export function PhoneMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [spotlight]);
 
-  const traceTo = useCallback(
-    (id: string, col: number) => {
-      setTrace(id);
-      goTo(col);
-    },
-    [goTo],
-  );
-
-  const toneFor = (id: string): PhoneCardTone => (traced ? (traced.cards.has(id) ? 'lit' : 'dim') : 'default');
-  const countLinks = (id: string, side: 'from' | 'to') => doc.links.filter((link) => link[side] === id).length;
+  /** The sentence below a card: choose its links, or add the first one when the next lane is empty. */
+  const openForward = (id: string) => {
+    const card = byId.get(id);
+    if (!card || card.col >= LAST_COLUMN) return;
+    if (columnIds(doc.cards, card.col + 1).length > 0) setLinkFrom(id);
+    else setAdding({ col: card.col + 1, ticked: [id] });
+  };
 
   const onPointerDown = (event: PointerEvent) => {
     swipe.current = { x: event.clientX, y: event.clientY };
@@ -121,7 +140,7 @@ export function PhoneMap({
     }
   };
 
-  const source = connectFrom ? byId.get(connectFrom) : undefined;
+  const source = linkFrom ? byId.get(linkFrom) : undefined;
   const column = COLUMNS[lane];
 
   return (
@@ -133,13 +152,6 @@ export function PhoneMap({
         onToggleInfo={() => setInfoOpen((open) => !open)}
         onCloseInfo={() => setInfoOpen(false)}
       />
-
-      {trace && byId.has(trace) ? (
-        <TracePill
-          text={byId.get(trace)!.text || COLUMNS[byId.get(trace)!.col].placeholder}
-          onClear={() => setTrace(null)}
-        />
-      ) : null}
 
       <Sheet
         className={styles.sheet}
@@ -156,45 +168,53 @@ export function PhoneMap({
                 card={card}
                 label={column.label}
                 placeholder={column.placeholder}
-                inCount={countLinks(id, 'to')}
-                outCount={countLinks(id, 'from')}
-                prevLabel={COLUMNS[lane - 1]?.label}
-                nextLabel={COLUMNS[lane + 1]?.label}
-                tone={toneFor(id)}
+                back={linkPhrase(doc, id, 'back')}
+                forward={linkPhrase(doc, id, 'forward')}
                 reviewCount={reviewCounts.get(id) ?? 0}
-                spotlit={spotlight === id}
-                testing={testingCardId === id}
-                onTest={lane === COLUMNS.length - 1 ? onTest : null}
+                spotlit={spotlight === id || flashId === id}
+                testing={testingCardIds.has(id)}
+                onTest={lane === LAST_COLUMN ? onTest : null}
                 onOpenReviews={onOpenReviews}
                 registerTextarea={registerTextarea}
                 onText={(cardId, text) => dispatch({ type: 'setText', id: cardId, text })}
-                onTraceBack={(cardId) => traceTo(cardId, lane - 1)}
-                onTraceForward={(cardId) => traceTo(cardId, lane + 1)}
-                onConnect={setConnectFrom}
-                onRemove={(cardId) => {
-                  if (trace === cardId) setTrace(null);
-                  dispatch({ type: 'removeCard', id: cardId });
-                }}
+                onBack={(cardId) => setOverview({ pick: cardId })}
+                onForward={openForward}
+                onRemove={(cardId) => dispatch({ type: 'removeCard', id: cardId })}
               />
             );
           })}
-          <button type="button" className={styles.add} aria-label={`Add to ${column.label}`} onClick={() => addCard(lane)}>
-            <PlusIcon size={14} />
+          <button
+            type="button"
+            className={styles.add}
+            onClick={() => setAdding({ col: lane, ticked: [] })}
+          >
+            <PlusIcon size={12} />
+            <span>{LANE_WORDS[lane].add}</span>
           </button>
         </div>
       </Sheet>
 
       <div className={styles.lanes}>
         <UndoButton {...history} />
-        <LaneMinimap start={lane} count={1} onShow={goTo} />
+        <div className={styles.bars}>
+          <LaneMinimap start={lane} count={1} onShow={goTo} />
+          <button
+            type="button"
+            className={styles.overviewButton}
+            aria-label="Your map: see every lane"
+            title="Your map"
+            onClick={() => setOverview({ pick: null })}
+          >
+            <LanesIcon />
+          </button>
+        </div>
         <RedoButton {...history} />
       </div>
 
-      {source ? (
-        <ConnectSheet
+      {source && source.col < LAST_COLUMN ? (
+        <LinkSheet
           source={source}
-          targetCol={source.col + 1}
-          targets={columnIds(doc.cards, source.col + 1).map((id) => byId.get(id) as MapCard)}
+          targets={cardsIn(source.col + 1)}
           linked={new Set(doc.links.filter((link) => link.from === source.id).map((link) => link.to))}
           onToggle={(targetId, linked) => {
             if (linked) {
@@ -205,10 +225,38 @@ export function PhoneMap({
             }
           }}
           onNew={() => {
-            setConnectFrom(null);
-            addCard(source.col + 1, source.id);
+            setLinkFrom(null);
+            setAdding({ col: source.col + 1, ticked: [source.id] });
           }}
-          onClose={() => setConnectFrom(null)}
+          onSeeChain={() => {
+            setLinkFrom(null);
+            setOverview({ pick: source.id });
+          }}
+          onClose={() => setLinkFrom(null)}
+        />
+      ) : null}
+
+      {adding ? (
+        <NewCardSheet
+          col={adding.col}
+          sources={adding.col > 0 ? cardsIn(adding.col - 1) : []}
+          ticked={adding.ticked}
+          onAdd={(text, from) => addCard(adding.col, text, from)}
+          onClose={() => setAdding(null)}
+        />
+      ) : null}
+
+      {overview ? (
+        <PhoneOverview
+          doc={doc}
+          initialPick={overview.pick}
+          onOpen={(cardId) => {
+            setOverview(null);
+            const card = byId.get(cardId);
+            if (card) goTo(card.col);
+            flash(cardId);
+          }}
+          onClose={() => setOverview(null)}
         />
       ) : null}
     </div>

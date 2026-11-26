@@ -11,6 +11,7 @@ interface AddCardButtonProps {
   y: number;
   width: number;
   hidden: boolean;
+  /** Shown in the slot, e.g. "Add a worry". */
   label: string;
   onAdd: () => void;
 }
@@ -24,8 +25,9 @@ export function AddCardButton({ x, y, width, hidden, label, onAdd }: AddCardButt
       inert={hidden}
       style={{ width, height: BOARD.addHeight, transform: `translate(${x}px, ${y}px)` }}
     >
-      <button type="button" className={styles.add} aria-label={label} title={label} onClick={onAdd}>
-        <PlusIcon size={14} />
+      <button type="button" className={styles.add} title={label} onClick={onAdd}>
+        <PlusIcon size={12} />
+        <span>{label}</span>
       </button>
     </div>
   );

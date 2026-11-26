@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch } from 'react';
 import { createId } from '@/lib/id';
+import { LANE_WORDS } from '@/lib/map/chain';
 import { COLUMNS, LAST_COLUMN } from '@/lib/map/columns';
 import {
   BOARD,
@@ -54,8 +55,8 @@ interface MapBoardProps {
   /** A card to ring briefly. */
   spotlight: string | null;
   onOpenReviews: (cardId: string) => void;
-  /** The big assumption being tested, if any. */
-  testingCardId: string | null;
+  /** Big assumptions being tested now. */
+  testingCardIds: ReadonlySet<string>;
   /** Opens the Test panel for a big assumption. */
   onTest: (cardId: string) => void;
 }
@@ -74,7 +75,7 @@ export function MapBoard({
   reviewCounts,
   spotlight,
   onOpenReviews,
-  testingCardId,
+  testingCardIds,
   onTest,
 }: MapBoardProps) {
   const boardRef = useRef<HTMLDivElement>(null);
@@ -320,7 +321,7 @@ export function MapBoard({
             measureKey={measureKey}
             onMeasure={onMeasure}
             onEditing={onEditing}
-            testing={testingCardId === card.id}
+            testing={testingCardIds.has(card.id)}
             onTest={card.col === LAST_COLUMN ? onTest : null}
             onOpenReviews={onOpenReviews}
             registerTextarea={registerTextarea}
@@ -343,7 +344,7 @@ export function MapBoard({
           y={laneBottom(doc.cards, col, heights)}
           width={metrics.cardWidth}
           hidden={!isLaneVisible(metrics, col)}
-          label={`Add to ${column.label}`}
+          label={LANE_WORDS[col].add}
           onAdd={() => addCard(col)}
         />
       ))}

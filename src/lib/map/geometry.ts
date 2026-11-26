@@ -47,6 +47,8 @@ export interface BoardMetrics {
   start: number;
   /** x of the first visible lane. */
   originX: number;
+  /** Space between lanes. */
+  gap: number;
 }
 
 /**
@@ -74,10 +76,25 @@ export function boardMetrics(width: number, start: number): BoardMetrics {
     count,
     start: clamp(start, 0, LANE_COUNT - count),
     originX: rails + (width - 2 * rails - used) / 2,
+    gap: BOARD.gap,
   };
 }
 
-export const laneX = (m: BoardMetrics, col: number) => m.originX + (col - m.start) * (m.cardWidth + BOARD.gap);
+/** Lanes in Fit all mode are closer together, so all five fit. */
+const FIT_ALL_GAP = 28;
+
+/** True when the width already shows all five lanes, so Fit all has nothing to do. */
+export const fitsAllLanes = (width: number) => fitLanes(width).count === LANE_COUNT;
+
+/** All five lanes at once, narrower than usual if need be. No rails. */
+export function fitAllMetrics(width: number): BoardMetrics {
+  if (fitsAllLanes(width)) return boardMetrics(width, 0);
+  const cardWidth = Math.floor(Math.min(BOARD.maxCardWidth, (width - (LANE_COUNT - 1) * FIT_ALL_GAP) / LANE_COUNT));
+  const used = LANE_COUNT * cardWidth + (LANE_COUNT - 1) * FIT_ALL_GAP;
+  return { width, cardWidth, count: LANE_COUNT, start: 0, originX: (width - used) / 2, gap: FIT_ALL_GAP };
+}
+
+export const laneX = (m: BoardMetrics, col: number) => m.originX + (col - m.start) * (m.cardWidth + m.gap);
 export const isLaneVisible = (m: BoardMetrics, col: number) => col >= m.start && col < m.start + m.count;
 export const hasLeftRail = (m: BoardMetrics) => m.count < LANE_COUNT && m.start > 0;
 export const hasRightRail = (m: BoardMetrics) => m.count < LANE_COUNT && m.start + m.count < LANE_COUNT;

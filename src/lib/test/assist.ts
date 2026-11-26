@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { LAST_COLUMN } from '../map/columns';
 import type { MapDoc } from '../map/types';
-import { activeRun, isMoment, isTest } from './logic';
+import { isMoment, isTest, runFor } from './logic';
 
 /**
  * Small AI help for the test loop: test ideas, a drafted prediction, a check of the test,
@@ -111,8 +111,7 @@ export function describeContext(doc: MapDoc, cardId: string): string | null {
     frontier = previous;
   }
 
-  const run = activeRun(doc);
-  const events = run && run.cardId === cardId ? run.events : [];
+  const events = runFor(doc, cardId)?.events ?? [];
   const moments = events
     .filter(isMoment)
     .slice(-8)
