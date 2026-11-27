@@ -3,6 +3,7 @@ import { Inter, Newsreader } from 'next/font/google';
 import type { ReactNode } from 'react';
 import { ServiceWorker } from '@/components/site/ServiceWorker';
 import { installCaptureScript } from '@/lib/install';
+import { UpdateBanner } from '@/components/site/UpdateBanner';
 import { themeInitScript } from '@/lib/theme';
 import '@/styles/tokens.css';
 import './globals.css';
@@ -48,6 +49,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body>
         {children}
         <ServiceWorker />
+        <UpdateBanner />
       </body>
     </html>
   );

@@ -1,0 +1,38 @@
+/* A small pill at the top, clear of the notch, above everything but dialogs. */
+.banner {
+  position: fixed;
+  top: calc(env(safe-area-inset-top) + var(--space-2));
+  left: 50%;
+  z-index: 75;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: calc(100vw - 2 * var(--space-4));
+  padding: 6px 6px 6px 16px;
+  border-radius: var(--radius-pill);
+  background: var(--color-ink);
+  color: var(--color-on-ink);
+  box-shadow: var(--shadow-pop);
+  font: 500 13.5px / 1.3 var(--font-sans);
+  transform: translateX(-50%);
+  animation: banner-in var(--dur) var(--ease-out);
+}
+
+.banner button {
+  flex: none;
+  height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-brand);
+  color: var(--color-ink);
+  font: 600 13px / 1 var(--font-sans);
+  cursor: pointer;
+}
+
+@keyframes banner-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -8px);
+  }
+}

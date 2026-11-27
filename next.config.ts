@@ -1,7 +1,14 @@
 import type { NextConfig } from 'next';
 
+/**
+ * One ID per build, baked into both the app and the server, so an open app can tell
+ * a newer version has been deployed (see /api/version and UpdateBanner).
+ */
+const BUILD_ID = new Date().toISOString().replace(/\D/g, '').slice(0, 14);
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  env: { STILLTRUE_BUILD: BUILD_ID },
   // Self-contained server build for the Docker image (see Dockerfile).
   output: 'standalone',
   // Lets phones and tablets on the same wifi load the dev server (npm run dev:lan).
