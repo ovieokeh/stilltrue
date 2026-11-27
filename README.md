@@ -41,6 +41,34 @@ Without them, the form says sending isn't set up and offers "Email it instead", 
 the visitor's mail app with their message filled in. The map is never sent. The route ignores
 a hidden honeypot field and allows 5 messages per visitor per hour.
 
+### Assistants (MCP): ChatGPT, Claude
+
+StillTrue can act as an MCP server, so an assistant can read your map and tests and guide you
+with them. It works with anything that supports remote MCP connectors (ChatGPT, Claude).
+For now it is read-only and has one owner: one map, guarded by one key.
+
+1. Make a key and set it on the server as `STILLTRUE_SYNC_KEY` (at least 24 characters):
+
+   ```bash
+   openssl rand -base64 32 | tr '+/' '-_' | tr -d '='
+   ```
+
+2. In Coolify, add Persistent Storage mounted at `/app/data`, where the synced map is kept
+   (`map.json`, plus `map.previous.json` from the last write). Redeploy.
+3. In the app: ⋯ → Connect an assistant… → paste the key. The map syncs from then on, on each
+   device you connect. If it changed in two places, the app asks which copy to keep.
+4. Copy the connector URL from the same dialog into ChatGPT or Claude as a custom connector,
+   with no authentication.
+
+The key is part of the connector URL, so treat the URL as a secret: anyone with it can read your
+map. Before other people use this, it needs accounts and OAuth instead.
+
+- `GET`/`PUT /api/sync`: the server copy, with `Authorization: Bearer <key>`. A write must name
+  the version it builds on, or it gets a 409 with the newer copy.
+- `POST /api/mcp/<key>`: the MCP server (Streamable HTTP, stateless, JSON answers). Tools:
+  `stilltrue_guide` (how to guide, plus what's due), `get_map`, `get_tests`, `whats_next`.
+  The guide text is in `src/lib/mcp/method.ts`.
+
 ### Install as an app
 
 `public/sw.js` is a small service worker (production builds only). Pages load network first

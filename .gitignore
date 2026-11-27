@@ -7,3 +7,9 @@ next-env.d.ts
 
 # Local tooling (holds machine-specific paths)
 .claude/
+
+# Synced map (local dev)
+/data
+
+# Local settings and secrets
+.env*.local

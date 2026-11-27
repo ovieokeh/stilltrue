@@ -16,6 +16,8 @@ import { COLUMNS } from '@/lib/map/columns';
 import { FitIcon } from '@/components/ui/icons';
 import { downloadMap } from '@/lib/map/download';
 import { keepStorage, lastBackup, needsBackup } from '@/lib/map/safekeeping';
+import { useSync } from '@/lib/sync/useSync';
+import { ConnectDialog } from '@/components/sync/ConnectDialog';
 import { boardMetrics, fitAllMetrics, fitsAllLanes, lineage, PHONE_MAX_WIDTH, windowStartFor } from '@/lib/map/geometry';
 import type { HistoryMeta } from '@/lib/map/history';
 import type { MapAction } from '@/lib/map/reducer';
@@ -101,6 +103,16 @@ export function MapScreen() {
   }, [areaWidth, boardWidth, fitAll, isPhone, windowStart]);
 
   const showToast = useCallback((message: string) => setToast({ key: Date.now(), message }), []);
+
+  // Syncing to the server, so ChatGPT or Claude can read the map (MCP). Off until a key is entered.
+  const sync = useSync({ doc, ready, isExample, replaceDoc: importDoc });
+  const [connectOpen, setConnectOpen] = useState(false);
+  // When the map changed here and on the server, open the dialog that asks which to keep.
+  useEffect(() => {
+    if (sync.conflict) setConnectOpen(true);
+  }, [sync.conflict]);
+  const syncHint =
+    sync.status === 'off' ? '' : sync.status === 'conflict' ? 'Needs a choice' : sync.status === 'error' ? 'Not synced' : 'On';
 
   // The map lives only in this browser. Once it holds something, ask the browser to keep it.
   const docRef = useRef(doc);
@@ -296,6 +308,8 @@ export function MapScreen() {
                 doc={doc}
                 onImport={importDoc}
                 onOpenAiSettings={() => setSettingsOpen(true)}
+                onOpenConnect={() => setConnectOpen(true)}
+                syncHint={syncHint}
               />
             ) : null}
           </>
@@ -373,6 +387,7 @@ export function MapScreen() {
         />
       ) : null}
       {settingsOpen ? <AiSettingsDialog onClose={() => setSettingsOpen(false)} /> : null}
+      {connectOpen ? <ConnectDialog sync={sync} onClose={() => setConnectOpen(false)} /> : null}
       {toast ? (
         <Toast
           key={toast.key}

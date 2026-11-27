@@ -1,0 +1,61 @@
+.note {
+  margin: 0;
+  color: var(--color-pencil);
+  font: 400 13px / 1.45 var(--font-sans);
+}
+
+.note code {
+  font: 500 12px / 1 ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.error {
+  margin: 0;
+  color: var(--color-warn);
+  font: 400 13px / 1.45 var(--font-sans);
+}
+
+.copyRow {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.copyRow input {
+  flex: 1;
+  min-width: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12.5px;
+}
+
+.copyRow button {
+  flex: none;
+  height: 40px;
+}
+
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding-left: 18px;
+  font: 400 13.5px / 1.45 var(--font-sans);
+}
+
+.conflict {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--color-accent-soft);
+  font: 400 13.5px / 1.45 var(--font-sans);
+}
+
+.conflict p {
+  margin: 0;
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}

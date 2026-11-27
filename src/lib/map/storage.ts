@@ -37,7 +37,7 @@ export function isMapDoc(value: unknown): value is MapDoc {
 }
 
 /** Keeps only the fields the app uses, and drops links to missing cards. */
-function clean(doc: MapDoc): MapDoc {
+export function cleanMap(doc: MapDoc): MapDoc {
   const cards = doc.cards.map(({ id, col, ord, text }) => ({ id, col, ord, text }));
   const ids = new Set(cards.map((card) => card.id));
   const links = doc.links
@@ -53,7 +53,7 @@ export function loadMap(): MapDoc | null {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
-    return isMapDoc(parsed) ? clean(parsed) : null;
+    return isMapDoc(parsed) ? cleanMap(parsed) : null;
   } catch {
     return null;
   }
@@ -69,14 +69,14 @@ export function saveMap(doc: MapDoc): void {
 
 /** A map as the text of an export file. */
 export function serializeMap(doc: MapDoc): string {
-  return JSON.stringify({ format: FILE_FORMAT, exportedAt: new Date().toISOString(), ...clean(doc) }, null, 2);
+  return JSON.stringify({ format: FILE_FORMAT, exportedAt: new Date().toISOString(), ...cleanMap(doc) }, null, 2);
 }
 
 /** The map in an export file, or null if the text isn't one. */
 export function parseMapFile(text: string): MapDoc | null {
   try {
     const parsed: unknown = JSON.parse(text);
-    return isMapDoc(parsed) ? clean(parsed) : null;
+    return isMapDoc(parsed) ? cleanMap(parsed) : null;
   } catch {
     return null;
   }
