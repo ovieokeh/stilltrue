@@ -43,7 +43,9 @@ export function Dialog({ title, subtitle, top, footer, onSubmit, onClose, wide, 
     element.showModal();
     // showModal focuses the first focusable element. That might be a toggle, or a select that iOS
     // opens straight away. Start in the first text field instead, or on the title when there is none.
-    const field = element.querySelector<HTMLElement>('textarea, input[type="text"], input:not([type])');
+    const field = element.querySelector<HTMLElement>(
+      'textarea, input[type="text"], input[type="email"], input:not([type])',
+    );
     (field ?? element.querySelector<HTMLElement>(`[id="${CSS.escape(titleId)}"]`))?.focus();
   }, []);
 

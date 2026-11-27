@@ -1,13 +1,11 @@
 import type { ReactNode } from 'react';
+import { CoachPilotButton } from '@/components/feedback/CoachPilotButton';
 import { SiteFooter } from '@/components/site/SiteFooter';
 import { SiteHeader } from '@/components/site/SiteHeader';
 import { BookIcon, CalendarCheckIcon, FlaskIcon, LinkedCardsIcon, LockIcon } from '@/components/ui/icons';
 import { PillLink } from '@/components/ui/PillLink';
 import { cx } from '@/lib/cx';
 import styles from './page.module.css';
-
-/** The coach pilot has no sign-up yet. Point this at the form or email once it exists. */
-const COACH_PILOT_HREF = '#coaches';
 
 const SCENES = [
   'You said you’d delegate. You rewrote it anyway, at 11pm.',
@@ -178,9 +176,7 @@ export default function LandingPage() {
                   Your clients build the map in one session. Changing takes weeks. Give your clients a simple place to
                   test their big assumptions, and come to each session knowing what they learned.
                 </p>
-                <a className={styles.coachButton} href={COACH_PILOT_HREF}>
-                  Join the coach pilot
-                </a>
+                <CoachPilotButton className={styles.coachButton} />
               </div>
               <ul>
                 {COACH_POINTS.map((point) => (

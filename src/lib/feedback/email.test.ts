@@ -35,3 +35,9 @@ test('the fallback link keeps spaces as spaces', () => {
     'mailto:ovie@k3olabs.com?subject=StillTrue%20feedback&body=Hi%20there',
   );
 });
+
+test('a coach pilot sign-up leads with their email, and may have no message', () => {
+  const { subject, text } = feedbackEmail({ kind: 'pilot', message: ' ', email: 'coach@example.com' }, now);
+  assert.equal(subject, 'StillTrue coach pilot: coach@example.com');
+  assert.match(text, /^\(no message\)/);
+});

@@ -10,7 +10,11 @@ export interface FeedbackContext {
   installed?: boolean;
 }
 
+/** Feedback from the app, or a coach asking to join the pilot (from the landing page). */
+export type FeedbackKind = 'feedback' | 'pilot';
+
 export interface FeedbackInput {
+  kind?: FeedbackKind;
   message: string;
   /** For a reply. Optional. */
   email?: string;
@@ -20,7 +24,7 @@ export interface FeedbackInput {
 
 /** The subject and plain-text body of a feedback email. */
 export function feedbackEmail(input: FeedbackInput, now: Date = new Date()): { subject: string; text: string } {
-  const message = input.message.trim();
+  const message = input.message.trim() || '(no message)';
   const firstLine = message.split('\n')[0].trim();
   const preview = firstLine.length > 60 ? `${firstLine.slice(0, 57).trimEnd()}…` : firstLine;
   const ctx = input.context ?? {};
@@ -33,15 +37,18 @@ export function feedbackEmail(input: FeedbackInput, now: Date = new Date()): { s
     ['Sent', now.toISOString()],
   ].filter((row): row is [string, string] => !!row[1]);
 
+  const subject =
+    input.kind === 'pilot' ? `StillTrue coach pilot: ${input.email?.trim() || preview}` : `StillTrue feedback: ${preview}`;
   return {
-    subject: `StillTrue feedback: ${preview}`,
+    subject,
     text: `${message}\n\n—\n${details.map(([label, value]) => `${label}: ${value}`).join('\n')}\n`,
   };
 }
 
 /** A mailto: link with the message filled in, for when sending fails. */
-export function feedbackMailto(message: string): string {
-  const params = new URLSearchParams({ subject: 'StillTrue feedback', body: message });
+export function feedbackMailto(message: string, kind: FeedbackKind = 'feedback'): string {
+  const subject = kind === 'pilot' ? 'StillTrue coach pilot' : 'StillTrue feedback';
+  const params = new URLSearchParams({ subject, body: message });
   // URLSearchParams writes spaces as "+", which mail apps show literally.
   return `mailto:${FEEDBACK_ADDRESS}?${params.toString().replace(/\+/g, '%20')}`;
 }
