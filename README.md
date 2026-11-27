@@ -15,7 +15,8 @@ npm run build      # production build + type check
 ## Deploy
 
 The `Dockerfile` builds a standalone Next.js server that listens on `0.0.0.0:3000`.
-On Coolify, use the Dockerfile build pack and port 3000.
+On Coolify, use the Dockerfile build pack and port 3000. For the health check, choose
+"Container command" with `node healthcheck.js` (the image has no curl or wget).
 
 ```bash
 docker build -t stilltrue .
