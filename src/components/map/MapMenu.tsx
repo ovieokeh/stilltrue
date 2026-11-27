@@ -1,8 +1,17 @@
 'use client';
 
-import { useRef, useState } from 'react';
-import { DownloadIcon, MoreIcon, SlidersIcon, UploadIcon } from '@/components/ui/icons';
+import { useRef, useState, useSyncExternalStore } from 'react';
+import { DownloadIcon, InstallIcon, MoreIcon, SlidersIcon, UploadIcon } from '@/components/ui/icons';
 import { Menu, type MenuItem } from '@/components/ui/Menu';
+import {
+  hasInstallPrompt,
+  installPlatform,
+  isInstalled,
+  onInstallPromptChange,
+  promptInstall,
+  type InstallPlatform,
+} from '@/lib/install';
+import { InstallDialog } from './InstallDialog';
 import { downloadMap } from '@/lib/map/download';
 import { backupHint, lastBackup } from '@/lib/map/safekeeping';
 import { parseMapFile } from '@/lib/map/storage';
@@ -14,11 +23,17 @@ interface MapMenuProps {
   onOpenAiSettings: () => void;
 }
 
-/** Export or import the map, and AI settings. Export shows when the map was last backed up. */
+/**
+ * Export or import the map, AI settings, and installing the app.
+ * Export shows when the map was last backed up. Install is hidden inside the installed app.
+ */
 export function MapMenu({ doc, onImport, onOpenAiSettings }: MapMenuProps) {
   const fileInput = useRef<HTMLInputElement>(null);
   // Read on mount and after each export; other tabs exporting is rare enough to ignore.
   const [backedUp, setBackedUp] = useState(lastBackup);
+  const [installHelp, setInstallHelp] = useState<InstallPlatform | null>(null);
+  // Re-check after the browser installs the app (the prompt is used up, display mode may change).
+  const installed = useSyncExternalStore(onInstallPromptChange, isInstalled, () => true);
 
   const importFile = async (file: File) => {
     const imported = parseMapFile(await file.text());
@@ -47,10 +62,22 @@ export function MapMenu({ doc, onImport, onOpenAiSettings }: MapMenuProps) {
     { label: 'Import from JSON…', icon: <UploadIcon />, onSelect: () => fileInput.current?.click() },
     { label: 'AI settings…', icon: <SlidersIcon />, onSelect: onOpenAiSettings },
   ];
+  if (!installed) {
+    items.push({
+      label: 'Install app…',
+      icon: <InstallIcon />,
+      divided: true,
+      onSelect: () => {
+        if (hasInstallPrompt()) void promptInstall();
+        else setInstallHelp(installPlatform());
+      },
+    });
+  }
 
   return (
     <>
       <Menu label="Map options" icon={<MoreIcon size={18} />} items={items} />
+      {installHelp ? <InstallDialog platform={installHelp} onClose={() => setInstallHelp(null)} /> : null}
       <input
         ref={fileInput}
         type="file"

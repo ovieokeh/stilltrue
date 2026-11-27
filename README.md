@@ -22,6 +22,13 @@ docker build -t stilltrue .
 docker run -p 127.0.0.1:3000:3000 stilltrue
 ```
 
+### Install as an app
+
+`public/sw.js` is a small service worker (production builds only). Pages load network first
+and fall back to the cache offline; `/_next/static` assets are cached once. Bump `VERSION`
+in it to drop old caches. "Install app…" in the ⋯ menu uses the browser's install prompt
+(Chrome, Edge) or shows steps (Safari: Share → Add to Home Screen, or File → Add to Dock).
+
 Don't set `ANTHROPIC_API_KEY` on a public deployment. Refine falls back to it when a
 visitor hasn't entered their own key, so anyone could spend it.
 

@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from 'next';
 import { Inter, Newsreader } from 'next/font/google';
 import type { ReactNode } from 'react';
+import { ServiceWorker } from '@/components/site/ServiceWorker';
+import { installCaptureScript } from '@/lib/install';
 import { themeInitScript } from '@/lib/theme';
 import '@/styles/tokens.css';
 import './globals.css';
@@ -38,8 +40,12 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="en" className={`${inter.variable} ${newsreader.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+        <script dangerouslySetInnerHTML={{ __html: installCaptureScript }} />
       </head>
-      <body>{children}</body>
+      <body>
+        {children}
+        <ServiceWorker />
+      </body>
     </html>
   );
 }

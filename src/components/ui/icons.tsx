@@ -229,6 +229,15 @@ export function DownloadIcon(props: IconProps) {
   );
 }
 
+export function InstallIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <rect x="2.5" y="2.5" width="11" height="11" rx="2.5" />
+      <path d="M8 5v5M5.75 7.75L8 10l2.25-2.25" />
+    </Icon>
+  );
+}
+
 export function UploadIcon(props: IconProps) {
   return (
     <Icon {...props}>
