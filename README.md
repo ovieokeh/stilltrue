@@ -23,6 +23,24 @@ docker build -t stilltrue .
 docker run -p 127.0.0.1:3000:3000 stilltrue
 ```
 
+### Feedback emails
+
+"Send feedback…" in the ⋯ menu posts to `/api/feedback`, which emails the message by SMTP.
+Any mail service works. Set these on the server (in Coolify: Environment Variables):
+
+| Variable | Required | Notes |
+| --- | --- | --- |
+| `SMTP_HOST` | yes | e.g. `smtp.resend.com`, `smtp.fastmail.com` |
+| `SMTP_USER` | yes | |
+| `SMTP_PASS` | yes | An app password or API key, not your main password |
+| `SMTP_PORT` | no | Default 587. Use 465 for TLS from the start |
+| `FEEDBACK_FROM` | no | Default `StillTrue <SMTP_USER>`. Must be an address the service lets you send from |
+| `FEEDBACK_TO` | no | Default `ovie@k3olabs.com` (`src/lib/feedback/email.ts`) |
+
+Without them, the form says sending isn't set up and offers "Email it instead", which opens
+the visitor's mail app with their message filled in. The map is never sent. The route ignores
+a hidden honeypot field and allows 5 messages per visitor per hour.
+
 ### Install as an app
 
 `public/sw.js` is a small service worker (production builds only). Pages load network first
