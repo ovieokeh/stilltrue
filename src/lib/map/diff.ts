@@ -32,6 +32,9 @@ export function diffMaps(before: MapDoc | null, after: MapDoc): MapChanges {
   const prev = before ?? { version: 1 as const, title: '', cards: [], links: [] };
 
   if (prev.title.trim() !== after.title.trim() && after.title.trim()) lines.push(`Renamed the map to ${short(after.title)}`);
+  const oldNotes = prev.coach?.notes ?? '';
+  const newNotes = after.coach?.notes ?? '';
+  if (oldNotes !== newNotes) lines.push(newNotes ? `Updated the coaching notes: ${short(newNotes)}` : 'Cleared the coaching notes');
 
   const oldCards = new Map(prev.cards.map((card) => [card.id, card]));
   const newCards = new Map(after.cards.map((card) => [card.id, card]));

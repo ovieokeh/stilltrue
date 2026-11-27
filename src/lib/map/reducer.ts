@@ -12,6 +12,8 @@ export type MapAction =
   | TestAction
   | { type: 'replace'; doc: MapDoc }
   | { type: 'setTitle'; title: string }
+  /** How they want assistants to coach them. Empty clears it. */
+  | { type: 'setCoachNotes'; notes: string }
   | { type: 'addCard'; id: string; col: number; text?: string; link?: { id: string; from: string } }
   | { type: 'setText'; id: string; text: string }
   | { type: 'removeCard'; id: string }
@@ -66,6 +68,13 @@ export function mapReducer(doc: MapDoc, action: MapAction): MapDoc {
 
     case 'setTitle':
       return { ...doc, title: action.title };
+
+    case 'setCoachNotes': {
+      const notes = action.notes.trim();
+      if (notes === (doc.coach?.notes ?? '')) return doc;
+      const { coach: _old, ...rest } = doc;
+      return notes ? { ...rest, coach: { notes } } : rest;
+    }
 
     case 'addCard': {
       const ords = doc.cards.filter((card) => card.col === action.col).map((card) => card.ord);

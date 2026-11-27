@@ -73,3 +73,12 @@ test('the test loop reads as steps', () => {
     'Finished testing “If it isn’t excellent, I fail.”',
   ]);
 });
+
+test('coaching notes changes read as one line, and cleanMap keeps them', async () => {
+  const { cleanMap } = await import('./storage');
+  const withNotes: MapDoc = { ...before, coach: { notes: '  Be blunt.  ' } };
+  assert.deepEqual(cleanMap(withNotes).coach, { notes: 'Be blunt.' });
+  assert.equal(cleanMap({ ...before, coach: { notes: '   ' } }).coach, undefined);
+  assert.deepEqual(diffMaps(before, cleanMap(withNotes)).lines, ['Updated the coaching notes: “Be blunt.”']);
+  assert.deepEqual(diffMaps(cleanMap(withNotes), before).lines, ['Cleared the coaching notes']);
+});

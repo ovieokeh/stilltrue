@@ -4,6 +4,8 @@ import type { MapCard, MapDoc, MapLink } from './types';
 
 const STORAGE_KEY = 'immunity-map:map:v1';
 const FILE_FORMAT = 'immunity-map';
+/** Coaching notes stay short: a few sentences an assistant reads before every conversation. */
+export const MAX_COACH_NOTES = 1000;
 
 const isCard = (card: unknown): card is MapCard => {
   const c = card as Partial<MapCard> | null;
@@ -44,7 +46,8 @@ export function cleanMap(doc: MapDoc): MapDoc {
     .filter((link) => ids.has(link.from) && ids.has(link.to))
     .map(({ id, from, to }) => ({ id, from, to }));
   const tests = cleanRuns(doc.tests, ids);
-  return { version: 1, title: doc.title, cards, links, ...(tests.length ? { tests } : {}) };
+  const notes = typeof doc.coach?.notes === 'string' ? doc.coach.notes.trim().slice(0, MAX_COACH_NOTES) : '';
+  return { version: 1, title: doc.title, cards, links, ...(tests.length ? { tests } : {}), ...(notes ? { coach: { notes } } : {}) };
 }
 
 /** The saved map, or null if there is none or it can't be read. */

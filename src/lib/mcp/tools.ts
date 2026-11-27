@@ -103,6 +103,8 @@ export function mapText(doc: MapDoc): string {
     }
   });
 
+  if (doc.coach?.notes) lines.push('', '## Their coaching notes', doc.coach.notes);
+
   const assumptions = columnIds(doc.cards, LAST_COLUMN);
   if (assumptions.length) {
     lines.push('', '## The chain behind each big assumption');
@@ -238,6 +240,17 @@ export function nextText(doc: MapDoc, now: Date): string {
   return items.length ? items.map((item) => `- ${item}`).join('\n') : '- Nothing is due.';
 }
 
+/** Their own coaching notes, put first so they shape the tone. The method's rules still hold. */
+export function coachingText(doc: MapDoc): string {
+  const notes = doc.coach?.notes?.trim();
+  if (!notes) return '';
+  return (
+    `# How they want to be coached (their words)\n${notes}\n\n` +
+    'Follow this for tone, pacing and style; it takes precedence over the default voice below. ' +
+    'The method and its rules still apply: never choose a rating for them, save only with their go-ahead, and step out of the method if they are in distress.\n\n'
+  );
+}
+
 export interface ToolContext {
   now: Date;
   /** Where the person edits the map, for the guide's "add it in StillTrue" line. */
@@ -258,7 +271,7 @@ export function callTool(
   }
   switch (name) {
     case 'stilltrue_guide':
-      return { text: `${method(ctx.mapUrl)}\n\n# Where they are now\n${nextText(doc, ctx.now)}`, isError: false };
+      return { text: `${coachingText(doc)}${method(ctx.mapUrl)}\n\n# Where they are now\n${nextText(doc, ctx.now)}`, isError: false };
     case 'get_map':
       return { text: mapText(doc), isError: false };
     case 'get_tests':

@@ -23,6 +23,8 @@ export interface MapDoc {
   links: MapLink[];
   /** Tests of big assumptions. Optional so older saves and exports still load. */
   tests?: TestRun[];
+  /** How they want assistants to coach them (tone, pacing). Read first by every assistant over MCP. */
+  coach?: { notes: string };
 }
 
 export interface Point {

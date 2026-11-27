@@ -73,3 +73,22 @@ test('remove_card removes, but not an assumption with tests', async () => {
   assert.equal(state.doc.cards.some((c) => c.id === 'w'), false);
   assert.match((await call(store, 'edit_card', { card: 'W9', text: 'x' })).text, /No card called W9/);
 });
+
+test('coaching notes are saved, lead the guide, show in the map, and clear', async () => {
+  const { state, store } = memoryStore(doc);
+  const saved = await call(store, 'set_coaching_notes', { notes: 'Be brief. Call out when I’m vague. No cheerleading.' });
+  assert.equal(saved.isError, false);
+  assert.equal(state.doc.coach?.notes, 'Be brief. Call out when I’m vague. No cheerleading.');
+
+  const guide = await call(store, 'stilltrue_guide', {});
+  assert.match(guide.text, /^# How they want to be coached \(their words\)\nBe brief\./);
+  assert.match(guide.text, /never choose a rating for them/);
+  assert.match(guide.text, /## Voice/);
+  assert.match((await call(store, 'get_map', {})).text, /## Their coaching notes\nBe brief\./);
+
+  // Saving the same notes again changes nothing; empty clears them.
+  assert.match((await call(store, 'set_coaching_notes', { notes: 'Be brief. Call out when I’m vague. No cheerleading.' })).text, /Nothing changed/);
+  assert.equal((await call(store, 'set_coaching_notes', { notes: '' })).isError, false);
+  assert.equal(state.doc.coach, undefined);
+  assert.doesNotMatch((await call(store, 'stilltrue_guide', {})).text, /How they want to be coached \(their words\)/);
+});

@@ -33,6 +33,7 @@ const LIMIT = 100;
 const LABELS: Record<MapAction['type'], string> = {
   replace: 'replace map',
   setTitle: 'rename map',
+  setCoachNotes: 'coaching notes',
   addCard: 'add card',
   setText: 'edit card',
   removeCard: 'delete card',
@@ -50,6 +51,7 @@ const LABELS: Record<MapAction['type'], string> = {
 function groupKey(action: MapAction): string | null {
   if (action.type === 'setText') return `text:${action.id}`;
   if (action.type === 'setTitle') return 'title';
+  if (action.type === 'setCoachNotes') return 'coach';
   return null;
 }
 

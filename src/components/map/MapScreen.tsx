@@ -390,7 +390,14 @@ export function MapScreen() {
         />
       ) : null}
       {settingsOpen ? <AiSettingsDialog onClose={() => setSettingsOpen(false)} /> : null}
-      {connectOpen ? <ConnectDialog sync={sync} onClose={() => setConnectOpen(false)} /> : null}
+      {connectOpen ? (
+        <ConnectDialog
+          sync={sync}
+          coachNotes={doc.coach?.notes ?? ''}
+          onSaveCoachNotes={(notes) => dispatch({ type: 'setCoachNotes', notes }, { label: 'coaching notes' })}
+          onClose={() => setConnectOpen(false)}
+        />
+      ) : null}
       {historyOpen && sync.key ? (
         <HistoryView
           syncKey={sync.key}

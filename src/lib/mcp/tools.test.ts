@@ -93,7 +93,7 @@ test('the protocol answers initialize, lists read-only tools, and ignores notifi
     [
       'stilltrue_guide', 'get_map', 'get_tests', 'whats_next',
       'start_test', 'log_moment', 'plan_test', 'record_result', 'check_in',
-      'add_card', 'edit_card', 'remove_card', 'link_cards', 'unlink_cards', 'rename_map',
+      'add_card', 'edit_card', 'remove_card', 'link_cards', 'unlink_cards', 'set_coaching_notes', 'rename_map',
       'get_history', 'restore_version',
     ],
   );

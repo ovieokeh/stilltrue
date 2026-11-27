@@ -3,6 +3,7 @@ import { createId } from '../id';
 import { COLUMNS, LAST_COLUMN } from '../map/columns';
 import { columnIds } from '../map/geometry';
 import { canLink, type MapAction } from '../map/reducer';
+import { MAX_COACH_NOTES } from '../map/storage';
 import type { MapDoc } from '../map/types';
 import { labels, type ToolDef } from './tools';
 
@@ -68,6 +69,20 @@ export const EDIT_TOOLS: ToolDef[] = [
     inputSchema: { type: 'object', properties: { from: card, to: card }, required: ['from', 'to'], additionalProperties: false },
   },
   {
+    name: 'set_coaching_notes',
+    title: 'Save how they want to be coached',
+    description:
+      'Save how they want assistants to coach them (tone, pacing, what to call out), so every future conversation starts that way. ' +
+      'Replaces the current notes: include anything from get_map’s coaching notes they want to keep. Empty text clears them.' +
+      ASK,
+    inputSchema: {
+      type: 'object',
+      properties: { notes: { type: 'string', description: `A few sentences in their words, up to ${MAX_COACH_NOTES} characters.` } },
+      required: ['notes'],
+      additionalProperties: false,
+    },
+  },
+  {
     name: 'rename_map',
     title: 'Rename the map',
     description: 'Change the map’s title.' + ASK,
@@ -90,6 +105,7 @@ const schemas = {
   link_cards: z.object({ from: z.string(), to: z.string() }),
   unlink_cards: z.object({ from: z.string(), to: z.string() }),
   rename_map: z.object({ title: z.string().trim().max(120) }),
+  set_coaching_notes: z.object({ notes: z.string().trim().max(MAX_COACH_NOTES) }),
 };
 
 const quote = (value: string) => `“${value.length > 60 ? `${value.slice(0, 59)}…` : value}”`;
@@ -169,6 +185,13 @@ export function planEdit(name: string, args: Record<string, unknown>, doc: MapDo
       const link = from && to ? doc.links.find((l) => l.from === from.id && l.to === to.id) : undefined;
       if (!link) return { error: `${String(input.from)} and ${String(input.to)} aren’t linked.` };
       return { action: { type: 'removeLink', id: link.id }, saved: `Unlinked ${label.get(from!.id)} → ${label.get(to!.id)}.` };
+    }
+    case 'set_coaching_notes': {
+      const notes = input.notes as string;
+      return {
+        action: { type: 'setCoachNotes', notes },
+        saved: notes ? 'Saved their coaching notes. Every assistant reads them first from now on.' : 'Cleared their coaching notes.',
+      };
     }
     default:
       return { action: { type: 'setTitle', title: input.title as string }, saved: `Renamed the map to ${quote(input.title as string)}.` };

@@ -77,7 +77,11 @@ map and add to your tests. Before other people use this, it needs accounts and O
   `add_card`, `edit_card`, `remove_card`, `link_cards`, `unlink_cards`, `rename_map`, and
   `get_history`, `restore_version`. Writes use the app's own reducer and save on top of the
   current version, retrying once.
-  The guide text is in `src/lib/mcp/method.ts`.
+  The guide text is in `src/lib/mcp/method.ts`, including the default voice (spare, one question
+  at a time, probes vague or avoidant answers).
+- Coaching notes: how they want to be coached, saved with the map (`coach.notes`, up to 1,000
+  characters). Set in ⋯ → Connect an assistant…, or by asking an assistant (`set_coaching_notes`).
+  The guide puts them first; they shape tone, never the method's rules.
 
 ### Install as an app
 

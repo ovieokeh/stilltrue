@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Dialog, dialogStyles } from '@/components/ui/Dialog';
 import { LinkedCardsIcon } from '@/components/ui/icons';
+import { MAX_COACH_NOTES } from '@/lib/map/storage';
 import { connectorUrl } from '@/lib/sync/client';
 import type { SyncApi } from '@/lib/sync/useSync';
 import styles from './ConnectDialog.module.css';
@@ -16,15 +17,26 @@ const ago = (iso: string | null) => {
   return hours < 24 ? `${hours} h ago` : new Date(iso).toLocaleDateString();
 };
 
+interface ConnectDialogProps {
+  sync: SyncApi;
+  /** How they want assistants to coach them; saved with the map. */
+  coachNotes: string;
+  onSaveCoachNotes: (notes: string) => void;
+  onClose: () => void;
+}
+
 /**
- * Turns on syncing with the server's key, then shows the connector URL to paste into ChatGPT or Claude.
+ * Turns on syncing with the server's key, then shows the connector URL to paste into ChatGPT or Claude,
+ * and the coaching notes every assistant reads first.
  * When the map changed both here and on the server, it asks which copy to keep.
  */
-export function ConnectDialog({ sync, onClose }: { sync: SyncApi; onClose: () => void }) {
+export function ConnectDialog({ sync, coachNotes, onSaveCoachNotes, onClose }: ConnectDialogProps) {
   const [key, setKey] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [notes, setNotes] = useState(coachNotes);
+  const notesChanged = notes.trim() !== coachNotes.trim();
 
   if (!sync.key) {
     const connect = async () => {
@@ -132,6 +144,31 @@ export function ConnectDialog({ sync, onClose }: { sync: SyncApi; onClose: () =>
             }}
           >
             {copied ? 'Copied' : 'Copy'}
+          </button>
+        </div>
+      </div>
+      <div className={dialogStyles.field}>
+        <label className={dialogStyles.label} htmlFor="coach-notes">
+          How should assistants coach you?<em>optional</em>
+        </label>
+        <textarea
+          id="coach-notes"
+          className={dialogStyles.textarea}
+          rows={3}
+          maxLength={MAX_COACH_NOTES}
+          value={notes}
+          placeholder="e.g. Be brief. Call out when I’m vague or avoiding something. No cheerleading."
+          onChange={(event) => setNotes(event.target.value)}
+        />
+        <div className={styles.notesRow}>
+          <span className={styles.note}>Every assistant reads this first. You can also just tell it.</span>
+          <button
+            type="button"
+            className={dialogStyles.secondary}
+            disabled={!notesChanged}
+            onClick={() => onSaveCoachNotes(notes)}
+          >
+            {notesChanged ? 'Save' : 'Saved'}
           </button>
         </div>
       </div>
