@@ -18,7 +18,6 @@ const when = (iso: string) =>
   new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
 interface HistoryViewProps {
-  syncKey: string;
   /** A version was restored on the server; pull it into the app. */
   onRestored: () => void;
   onClose: () => void;
@@ -28,7 +27,7 @@ interface HistoryViewProps {
  * The map over time: slide through its versions, see what changed in each (changed cards in amber),
  * and put an earlier version back. Restoring is saved as a new version, so it can be undone too.
  */
-export function HistoryView({ syncKey, onRestored, onClose }: HistoryViewProps) {
+export function HistoryView({ onRestored, onClose }: HistoryViewProps) {
   const [entries, setEntries] = useState<HistoryEntry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [index, setIndex] = useState(0);
@@ -38,12 +37,12 @@ export function HistoryView({ syncKey, onRestored, onClose }: HistoryViewProps) 
   const [restoring, setRestoring] = useState(false);
 
   useEffect(() => {
-    void fetchHistory(syncKey).then((result) => {
+    void fetchHistory().then((result) => {
       if (isSyncError(result)) return setError(result.message);
       setEntries(result.entries);
       setIndex(Math.max(0, result.entries.length - 1));
     });
-  }, [syncKey]);
+  }, []);
 
   // Load this version and the one before it (to show what changed).
   const entry = entries?.[index];
@@ -51,11 +50,11 @@ export function HistoryView({ syncKey, onRestored, onClose }: HistoryViewProps) 
   useEffect(() => {
     for (const seq of [entry?.seq, previous?.seq]) {
       if (!seq || docs.has(seq)) continue;
-      void fetchSnapshot(syncKey, seq).then((result) => {
+      void fetchSnapshot(seq).then((result) => {
         if (!isSyncError(result)) setDocs((current) => new Map(current).set(seq, result.doc));
       });
     }
-  }, [docs, entry?.seq, previous?.seq, syncKey]);
+  }, [docs, entry?.seq, previous?.seq]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -83,7 +82,7 @@ export function HistoryView({ syncKey, onRestored, onClose }: HistoryViewProps) 
   const restore = async () => {
     if (!entry) return;
     setRestoring(true);
-    const result = await restoreVersion(syncKey, entry.seq);
+    const result = await restoreVersion(entry.seq);
     setRestoring(false);
     if (isSyncError(result)) return setError(result.message);
     onRestored();

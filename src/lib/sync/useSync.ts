@@ -1,14 +1,17 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { authClient } from '@/lib/auth/client';
+import { createBlankMap } from '@/lib/map/seed';
 import type { MapDoc } from '@/lib/map/types';
 import {
   fetchRemote,
-  getSyncKey,
+  forgetOldSyncKey,
+  getMapOwner,
   getSyncState,
   hashDoc,
   pushRemote,
-  setSyncKey,
+  setMapOwner,
   setSyncState,
   type StoredMap,
   type SyncError,
@@ -31,16 +34,18 @@ interface UseSyncArgs {
 const hasContent = (doc: MapDoc) => doc.cards.some((card) => card.text.trim()) || !!doc.tests?.length;
 
 /**
- * Keeps this browser's map and the server's copy the same, so assistants see your real map.
+ * Keeps this browser's map and the signed-in account's copy the same, across devices and for assistants.
+ * Signed out, the map stays only in this browser.
  *
- * 1. With a key, the map is pulled on load and whenever the tab comes back into focus.
+ * 1. Signed in, the map is pulled on load and whenever the tab comes back into focus.
  *    A newer server copy replaces the local map, unless the local map has changes of its own.
  * 2. Local edits are sent shortly after they happen. The server only accepts them on top of
  *    the version this browser last saw.
  * 3. When both changed, nothing is overwritten: `conflict` holds the server copy until you choose.
  */
 export function useSync({ doc, ready, isExample, replaceDoc }: UseSyncArgs) {
-  const [key, setKey] = useState<string | null>(null);
+  const session = authClient.useSession();
+  const userId = session.data?.user.id ?? null;
   const [status, setStatus] = useState<SyncStatus>('off');
   const [error, setError] = useState<SyncError | null>(null);
   const [conflict, setConflict] = useState<StoredMap | null>(null);
@@ -48,18 +53,23 @@ export function useSync({ doc, ready, isExample, replaceDoc }: UseSyncArgs) {
   const docRef = useRef(doc);
   const busy = useRef(false);
 
+  const conflictRef = useRef(conflict);
   useEffect(() => {
     docRef.current = doc;
+    conflictRef.current = conflict;
   });
 
+  useEffect(() => forgetOldSyncKey(), []);
   useEffect(() => {
-    setKey(getSyncKey());
-    setSyncedAt(getSyncState()?.at ?? null);
-  }, []);
+    setSyncedAt(userId ? (getSyncState(userId)?.at ?? null) : null);
+    setConflict(null);
+    setError(null);
+  }, [userId]);
 
-  const remember = useCallback((stored: StoredMap) => {
+  const remember = useCallback((user: string, stored: StoredMap) => {
     const at = new Date().toISOString();
-    setSyncState({ version: stored.version, hash: hashDoc(stored.doc), at });
+    setSyncState(user, { version: stored.version, hash: hashDoc(stored.doc), at });
+    setMapOwner(user);
     setSyncedAt(at);
     setConflict(null);
     setError(null);
@@ -72,19 +82,19 @@ export function useSync({ doc, ready, isExample, replaceDoc }: UseSyncArgs) {
   }, []);
 
   /** True when the local map has changes the server hasn't seen. */
-  const isDirty = useCallback((local: MapDoc) => {
-    const state = getSyncState();
+  const isDirty = useCallback((user: string, local: MapDoc) => {
+    const state = getSyncState(user);
     return state ? hashDoc(local) !== state.hash : hasContent(local);
   }, []);
 
   const push = useCallback(
-    async (activeKey: string, local: MapDoc, baseVersion: number) => {
-      const result = await pushRemote(activeKey, local, baseVersion);
-      if (result.kind === 'ok') return remember(result.stored);
+    async (user: string, local: MapDoc, baseVersion: number) => {
+      const result = await pushRemote(local, baseVersion);
+      if (result.kind === 'ok') return remember(user, result.stored);
       if (result.kind === 'error') return fail(result.error);
       // Someone else wrote first. Same content: just catch up. Otherwise ask.
-      if (result.current && hashDoc(result.current.doc) === hashDoc(local)) return remember(result.current);
-      if (!result.current) return push(activeKey, local, 0);
+      if (result.current && hashDoc(result.current.doc) === hashDoc(local)) return remember(user, result.current);
+      if (!result.current) return push(user, local, 0);
       setConflict(result.current);
       setStatus('conflict');
     },
@@ -92,29 +102,36 @@ export function useSync({ doc, ready, isExample, replaceDoc }: UseSyncArgs) {
   );
 
   const pull = useCallback(
-    async (activeKey: string) => {
+    async (user: string) => {
       if (busy.current) return;
       busy.current = true;
       setStatus((current) => (current === 'conflict' ? current : 'syncing'));
       try {
         const local = docRef.current;
-        const result = await fetchRemote(activeKey);
+        const result = await fetchRemote();
         if (result.kind === 'error') return fail(result.error);
         if (result.kind === 'empty') {
-          if (hasContent(local)) await push(activeKey, local, 0);
-          else setStatus('synced');
+          if (!hasContent(local)) return setStatus('synced');
+          // This device's map came from another account: ask before putting it in this one.
+          const owner = getMapOwner();
+          if (owner && owner !== user) {
+            setConflict({ doc: createBlankMap(), version: 0, updatedAt: '' });
+            setStatus('conflict');
+            return;
+          }
+          await push(user, local, 0);
           return;
         }
         const { stored } = result;
-        const state = getSyncState();
+        const state = getSyncState(user);
         if (state?.version === stored.version || hashDoc(stored.doc) === hashDoc(local)) {
-          if (hashDoc(stored.doc) === hashDoc(local)) remember(stored);
+          if (hashDoc(stored.doc) === hashDoc(local)) remember(user, stored);
           else setStatus('synced');
           return;
         }
-        if (!isDirty(local)) {
+        if (!isDirty(user, local)) {
           replaceDoc(stored.doc);
-          remember(stored);
+          remember(user, stored);
           return;
         }
         setConflict(stored);
@@ -128,10 +145,10 @@ export function useSync({ doc, ready, isExample, replaceDoc }: UseSyncArgs) {
 
   // Pull on load, and when the tab comes back.
   useEffect(() => {
-    if (!ready || isExample || !key) return;
-    void pull(key);
+    if (!ready || isExample || !userId) return;
+    void pull(userId);
     const onVisible = () => {
-      if (document.visibilityState === 'visible') void pull(key);
+      if (document.visibilityState === 'visible') void pull(userId);
     };
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('focus', onVisible);
@@ -139,39 +156,29 @@ export function useSync({ doc, ready, isExample, replaceDoc }: UseSyncArgs) {
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('focus', onVisible);
     };
-  }, [isExample, key, pull, ready]);
+  }, [isExample, pull, ready, userId]);
 
   // Push local edits after a short pause.
   useEffect(() => {
-    if (!ready || isExample || !key || conflict || !isDirty(doc)) return;
+    if (!ready || isExample || !userId || conflict || !isDirty(userId, doc)) return;
     const timer = window.setTimeout(() => {
-      // Check again: a pull may have sent or replaced the map while this waited.
-      if (busy.current || !isDirty(docRef.current)) return;
+      // Check again: a pull may have sent or replaced the map, or found a conflict, while this waited.
+      if (busy.current || conflictRef.current || !isDirty(userId, docRef.current)) return;
+      // A map from another account waits for the pull to ask first.
+      const owner = getMapOwner();
+      if (owner && owner !== userId && !getSyncState(userId)) return;
       busy.current = true;
       setStatus('syncing');
-      void push(key, docRef.current, getSyncState()?.version ?? 0).finally(() => {
+      void push(userId, docRef.current, getSyncState(userId)?.version ?? 0).finally(() => {
         busy.current = false;
       });
     }, PUSH_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [conflict, doc, isDirty, isExample, key, push, ready]);
+  }, [conflict, doc, isDirty, isExample, push, ready, userId]);
 
-  /** Saves a key and syncs right away. Returns an error to show, or null. */
-  const connect = useCallback(async (next: string): Promise<SyncError | null> => {
-    const trimmed = next.trim();
-    const check = await fetchRemote(trimmed);
-    if (check.kind === 'error') return check.error;
-    setSyncKey(trimmed);
-    setSyncState(null);
-    setKey(trimmed);
-    return null;
-  }, []);
-
-  /** Stops syncing on this device. The server copy stays. */
-  const disconnect = useCallback(() => {
-    setSyncKey(null);
-    setSyncState(null);
-    setKey(null);
+  /** Signs out on this device. The map stays here, and the account's copy stays on the server. */
+  const signOut = useCallback(async () => {
+    await authClient.signOut();
     setConflict(null);
     setError(null);
     setSyncedAt(null);
@@ -181,24 +188,36 @@ export function useSync({ doc, ready, isExample, replaceDoc }: UseSyncArgs) {
   /** Settles a conflict: take the server copy, or send this one over it. */
   const resolve = useCallback(
     async (keep: 'server' | 'local') => {
-      if (!conflict || !key) return;
+      if (!conflict || !userId) return;
       if (keep === 'server') {
         replaceDoc(conflict.doc);
-        remember(conflict);
+        remember(userId, conflict);
         return;
       }
       setStatus('syncing');
-      await push(key, docRef.current, conflict.version);
+      await push(userId, docRef.current, conflict.version);
     },
-    [conflict, key, push, remember, replaceDoc],
+    [conflict, push, remember, replaceDoc, userId],
   );
 
   /** Pulls the server copy now, e.g. after a restore. */
   const refresh = useCallback(async () => {
-    if (key) await pull(key);
-  }, [key, pull]);
+    if (userId) await pull(userId);
+  }, [pull, userId]);
 
-  return { key, status: key ? status : ('off' as const), error, conflict, syncedAt, connect, disconnect, resolve, refresh };
+  return {
+    /** The signed-in account, or null. */
+    user: session.data?.user ?? null,
+    /** True until the browser knows whether someone is signed in. */
+    checking: session.isPending,
+    status: userId ? status : ('off' as const),
+    error,
+    conflict,
+    syncedAt,
+    signOut,
+    resolve,
+    refresh,
+  };
 }
 
 export type SyncApi = ReturnType<typeof useSync>;

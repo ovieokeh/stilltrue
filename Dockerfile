@@ -3,6 +3,10 @@
 
 FROM node:22-slim AS deps
 WORKDIR /app
+# better-sqlite3 downloads a prebuilt binary; these let it compile instead if the download fails.
+# Build stage only: none of this reaches the final image.
+RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ \
+    && rm -rf /var/lib/apt/lists/*
 COPY package.json package-lock.json ./
 RUN npm ci
 
@@ -24,7 +28,7 @@ COPY --from=build --chown=node:node /app/.next/standalone ./
 COPY --from=build --chown=node:node /app/.next/static ./.next/static
 COPY --from=build --chown=node:node /app/public ./public
 COPY --chown=node:node scripts/healthcheck.js ./healthcheck.js
-# The synced map lives here. Mount a volume on it (Coolify: Persistent Storage) so it survives redeploys.
+# The database (accounts, maps, history) lives here. Mount a volume on it (Coolify: Persistent Storage) so it survives redeploys.
 RUN mkdir -p /app/data && chown node:node /app/data
 USER node
 EXPOSE 3000

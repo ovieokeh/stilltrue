@@ -73,7 +73,7 @@ test('what’s next names the due check-in and the unrecorded test', () => {
 test('without a synced map, the guide still explains and points to the app', () => {
   const guide = callTool('stilltrue_guide', {}, null, ctx);
   assert.equal(guide.isError, false);
-  assert.match(guide.text, /hasn’t been synced/);
+  assert.match(guide.text, /isn’t on the StillTrue server yet/);
   assert.equal(callTool('get_map', {}, null, ctx).isError, true);
 });
 

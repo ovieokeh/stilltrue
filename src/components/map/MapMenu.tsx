@@ -22,9 +22,10 @@ interface MapMenuProps {
   doc: MapDoc;
   onImport: (doc: MapDoc) => void;
   onOpenAiSettings: () => void;
-  /** Syncing for ChatGPT or Claude. */
-  onOpenConnect: () => void;
-  /** e.g. "On", "Needs a choice"; empty when off. */
+  /** Signing in to sync, or the account when signed in. */
+  onOpenAccount: () => void;
+  signedIn: boolean;
+  /** e.g. "Synced", "Needs a choice"; empty when signed out. */
   syncHint: string;
   /** Opens the map's history; absent when syncing is off (history lives on the server). */
   onOpenHistory?: () => void;
@@ -34,7 +35,7 @@ interface MapMenuProps {
  * Export or import the map, AI settings, sending feedback, and installing the app.
  * Export shows when the map was last backed up. Install is hidden inside the installed app.
  */
-export function MapMenu({ doc, onImport, onOpenAiSettings, onOpenConnect, syncHint, onOpenHistory }: MapMenuProps) {
+export function MapMenu({ doc, onImport, onOpenAiSettings, onOpenAccount, signedIn, syncHint, onOpenHistory }: MapMenuProps) {
   const fileInput = useRef<HTMLInputElement>(null);
   // Read on mount and after each export; other tabs exporting is rare enough to ignore.
   const [backedUp, setBackedUp] = useState(lastBackup);
@@ -70,10 +71,10 @@ export function MapMenu({ doc, onImport, onOpenAiSettings, onOpenConnect, syncHi
     { label: 'Import from JSON…', icon: <UploadIcon />, onSelect: () => fileInput.current?.click() },
     { label: 'AI settings…', icon: <SlidersIcon />, onSelect: onOpenAiSettings },
     {
-      label: 'Connect an assistant…',
+      label: signedIn ? 'Account…' : 'Sign in to sync…',
       icon: <LinkedCardsIcon />,
       hint: syncHint || undefined,
-      onSelect: onOpenConnect,
+      onSelect: onOpenAccount,
     },
     ...(onOpenHistory ? [{ label: 'History…', icon: <HistoryIcon />, onSelect: onOpenHistory }] : []),
     { label: 'Send feedback…', icon: <MessageIcon />, divided: true, onSelect: () => setFeedbackOpen(true) },

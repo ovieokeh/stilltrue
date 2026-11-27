@@ -14,32 +14,6 @@
   font: 400 13px / 1.45 var(--font-sans);
 }
 
-.copyRow {
-  display: flex;
-  gap: var(--space-2);
-}
-
-.copyRow input {
-  flex: 1;
-  min-width: 0;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 12.5px;
-}
-
-.copyRow button {
-  flex: none;
-  height: 40px;
-}
-
-.steps {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 0;
-  padding-left: 18px;
-  font: 400 13.5px / 1.45 var(--font-sans);
-}
-
 .conflict {
   display: flex;
   flex-direction: column;
@@ -75,4 +49,15 @@
 .notesRow button:disabled {
   opacity: 0.5;
   cursor: default;
+}
+
+.passkey {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.passkey button {
+  flex: none;
+  height: 34px;
 }

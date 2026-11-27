@@ -48,7 +48,7 @@ const err = (id: RpcRequest['id'], code: number, message: string): RpcResponse =
 const isRequest = (value: unknown): value is RpcRequest =>
   !!value && typeof value === 'object' && (value as RpcRequest).jsonrpc === '2.0' && typeof (value as RpcRequest).method === 'string';
 
-const NOT_SYNCED = 'Their map hasn’t been synced to StillTrue yet. Ask them to open StillTrue and connect an assistant from the ⋯ menu.';
+const NOT_SYNCED = 'Their map isn’t on the StillTrue server yet. Ask them to open StillTrue and sign in (⋯ → Sign in to sync).';
 
 /** Applies a write tool and saves. If the map changed meanwhile (the app synced), tries once more on the new copy. */
 async function runWrite(name: string, args: Record<string, unknown>, store: MapStore, now: Date) {

@@ -266,7 +266,7 @@ export function callTool(
 ): { text: string; isError: boolean } {
   if (!TOOLS.some((tool) => tool.name === name)) return { text: `Unknown tool: ${name}`, isError: true };
   if (!doc) {
-    const empty = 'Their map hasn’t been synced to StillTrue yet. Ask them to open StillTrue and connect an assistant from the ⋯ menu.';
+    const empty = 'Their map isn’t on the StillTrue server yet. Ask them to open StillTrue and sign in (⋯ → Sign in to sync).';
     return name === 'stilltrue_guide' ? { text: `${method(ctx.mapUrl)}\n\n# Where they are now\n${empty}`, isError: false } : { text: empty, isError: true };
   }
   switch (name) {

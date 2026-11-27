@@ -1,10 +1,11 @@
 import { handleMessage } from '@/lib/mcp/protocol';
 import type { MapStore } from '@/lib/mcp/protocol';
-import { keyMatches, readHistory, readStoredMap, restoreSnapshot, writeStoredMap } from '@/lib/sync/server/store';
+import { keyMatches, ownerUserId, readHistory, readStoredMap, restoreSnapshot, writeStoredMap } from '@/lib/sync/server/store';
 
 /**
- * POST /api/mcp/<key>: StillTrue's MCP server (Streamable HTTP, stateless, JSON answers).
- * The sync key in the path is the only credential, so this URL is a secret. A wrong key gets
+ * POST /api/mcp/<key>: StillTrue's MCP server (Streamable HTTP, stateless, JSON answers), for the owner's map.
+ * The key in the path (STILLTRUE_SYNC_KEY) is the only credential, so this URL is a secret. It gives way to
+ * OAuth sign-in for assistants next. A wrong key gets
  * a plain 404, which gives nothing away and doesn't send clients looking for OAuth.
  */
 
@@ -24,12 +25,16 @@ export async function POST(request: Request, ctx: RouteContext<'/api/mcp/[key]'>
   const host = request.headers.get('x-forwarded-host') ?? request.headers.get('host');
   const base = proto && host ? `${proto}://${host}` : origin;
   const toolCtx = { now: new Date(), mapUrl: `${base}/map` };
-  const store: MapStore = {
-    load: readStoredMap,
-    save: (doc, baseVersion) => writeStoredMap(doc, baseVersion, { source: 'assistant' }),
-    history: readHistory,
-    restore: restoreSnapshot,
-  };
+  // Until assistants sign in with OAuth, this URL reads the owner's map (STILLTRUE_OWNER_EMAIL).
+  const owner = ownerUserId();
+  const store: MapStore = owner
+    ? {
+        load: () => readStoredMap(owner),
+        save: (doc, baseVersion) => writeStoredMap(owner, doc, baseVersion, { source: 'assistant' }),
+        history: () => readHistory(owner),
+        restore: (seq) => restoreSnapshot(owner, seq),
+      }
+    : { load: async () => null, save: async () => ({ ok: false }) };
 
   const messages = Array.isArray(body) ? body : [body];
   const answers = (await Promise.all(messages.map((message) => handleMessage(message, store, toolCtx)))).filter(

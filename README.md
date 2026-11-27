@@ -41,32 +41,38 @@ Without them, the form says sending isn't set up and offers "Email it instead", 
 the visitor's mail app with their message filled in. The map is never sent. The route ignores
 a hidden honeypot field and allows 5 messages per visitor per hour.
 
+### Accounts and sync
+
+StillTrue works without an account: the map stays in the browser. Signing in (⋯ → Sign in to sync…)
+syncs it across devices, keeps a history of every change, and lets assistants reach it. Sign-in is
+an emailed link (Better Auth's magic link), then optionally a passkey.
+
+Server settings (Coolify: Environment Variables):
+
+| Variable | Required | Notes |
+| --- | --- | --- |
+| `BETTER_AUTH_SECRET` | yes | 32+ random bytes: `openssl rand -base64 32` |
+| `BETTER_AUTH_URL` | yes | The site's address, e.g. `https://stilltrue.k3olabs.com`. Passkeys are tied to it |
+| `STILLTRUE_OWNER_EMAIL` | for the move | The account that inherits the map synced before accounts, and that the old connector URL reads |
+| `SMTP_*` | yes | Sign-in links use the same mail settings as feedback (above) |
+| `STILLTRUE_SYNC_KEY` | until OAuth | Keeps the old connector URL (`/api/mcp/<key>`) working for the owner |
+
+Everything lives in one SQLite file, `stilltrue.db`, in `/app/data`: mount a volume there (Coolify:
+Persistent Storage, Volume Mount). Better Auth creates its tables on first use. The first time the
+owner signs in, the pre-accounts `map.json` and `history/` move into their account and are kept,
+renamed, as `map.imported.json` and `history.imported`.
+
+If the map on a device was synced with another account, signing in asks before copying it in.
+
 ### Assistants (MCP): ChatGPT, Claude
 
-StillTrue can act as an MCP server, so an assistant can read your map and tests and guide you
-with them. It works with anything that supports remote MCP connectors (ChatGPT, Claude).
-It can read the map, edit it (cards, links, title) and save the test loop (moments, tests,
-results, check-ins). Every change is a version, so anything can be seen and undone.
-One owner for now: one map, guarded by one key.
+StillTrue is an MCP server, so an assistant can read the map, edit it (cards, links, title) and save
+the test loop (moments, tests, results, check-ins). Every change is a version, so anything can be
+seen and undone. For now the connector URL is `/api/mcp/<STILLTRUE_SYNC_KEY>` and reads the owner's
+map; treat it as a secret. Signing in with OAuth replaces it next.
 
-1. Make a key and set it on the server as `STILLTRUE_SYNC_KEY` (at least 24 characters):
-
-   ```bash
-   openssl rand -base64 32 | tr '+/' '-_' | tr -d '='
-   ```
-
-2. In Coolify, add a Persistent Storage volume mounted at `/app/data`, where the synced map is
-   kept (`map.json`, and `history/` with every version). Redeploy.
-3. In the app: ⋯ → Connect an assistant… → paste the key. The map syncs from then on, on each
-   device you connect. If it changed in two places, the app asks which copy to keep.
-4. Copy the connector URL from the same dialog into ChatGPT or Claude as a custom connector,
-   with no authentication.
-
-The key is part of the connector URL, so treat the URL as a secret: anyone with it can read your
-map and add to your tests. Before other people use this, it needs accounts and OAuth instead.
-
-- `GET`/`PUT /api/sync`: the server copy, with `Authorization: Bearer <key>`. A write must name
-  the version it builds on, or it gets a 409 with the newer copy.
+- `GET`/`PUT /api/sync`: the signed-in account's map (the session cookie says whose). A write must
+  name the version it builds on, or it gets a 409 with the newer copy.
 - History: every write is a version with its source (app, assistant, restore) and a plain summary
   (`src/lib/map/diff.ts`). App edits within 10 minutes merge into one entry. `GET /api/sync/history`,
   `GET /api/sync/history/<n>`, and `POST /api/sync/restore` (saves the old version as a new one).
@@ -80,7 +86,7 @@ map and add to your tests. Before other people use this, it needs accounts and O
   The guide text is in `src/lib/mcp/method.ts`, including the default voice (spare, one question
   at a time, probes vague or avoidant answers).
 - Coaching notes: how they want to be coached, saved with the map (`coach.notes`, up to 1,000
-  characters). Set in ⋯ → Connect an assistant…, or by asking an assistant (`set_coaching_notes`).
+  characters). Set in ⋯ → Account…, or by asking an assistant (`set_coaching_notes`).
   The guide puts them first; they shape tone, never the method's rules.
 
 ### Install as an app
