@@ -193,7 +193,12 @@ export function useSync({ doc, ready, isExample, replaceDoc }: UseSyncArgs) {
     [conflict, key, push, remember, replaceDoc],
   );
 
-  return { key, status: key ? status : ('off' as const), error, conflict, syncedAt, connect, disconnect, resolve };
+  /** Pulls the server copy now, e.g. after a restore. */
+  const refresh = useCallback(async () => {
+    if (key) await pull(key);
+  }, [key, pull]);
+
+  return { key, status: key ? status : ('off' as const), error, conflict, syncedAt, connect, disconnect, resolve, refresh };
 }
 
 export type SyncApi = ReturnType<typeof useSync>;

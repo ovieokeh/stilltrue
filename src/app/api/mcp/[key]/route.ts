@@ -1,6 +1,6 @@
 import { handleMessage } from '@/lib/mcp/protocol';
 import type { MapStore } from '@/lib/mcp/protocol';
-import { keyMatches, readStoredMap, writeStoredMap } from '@/lib/sync/server/store';
+import { keyMatches, readHistory, readStoredMap, restoreSnapshot, writeStoredMap } from '@/lib/sync/server/store';
 
 /**
  * POST /api/mcp/<key>: StillTrue's MCP server (Streamable HTTP, stateless, JSON answers).
@@ -24,7 +24,12 @@ export async function POST(request: Request, ctx: RouteContext<'/api/mcp/[key]'>
   const host = request.headers.get('x-forwarded-host') ?? request.headers.get('host');
   const base = proto && host ? `${proto}://${host}` : origin;
   const toolCtx = { now: new Date(), mapUrl: `${base}/map` };
-  const store: MapStore = { load: readStoredMap, save: writeStoredMap };
+  const store: MapStore = {
+    load: readStoredMap,
+    save: (doc, baseVersion) => writeStoredMap(doc, baseVersion, { source: 'assistant' }),
+    history: readHistory,
+    restore: restoreSnapshot,
+  };
 
   const messages = Array.isArray(body) ? body : [body];
   const answers = (await Promise.all(messages.map((message) => handleMessage(message, store, toolCtx)))).filter(

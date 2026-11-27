@@ -82,6 +82,17 @@ export function MinusIcon(props: IconProps) {
   );
 }
 
+/** A clock with a back arrow: the map's history. */
+export function HistoryIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9" />
+      <path d="M2.5 2.5v2.5H5" />
+      <path d="M8 5.25V8l2 1.25" />
+    </Icon>
+  );
+}
+
 /** A speech bubble: send feedback. */
 export function MessageIcon(props: IconProps) {
   return (

@@ -18,6 +18,7 @@ import { downloadMap } from '@/lib/map/download';
 import { keepStorage, lastBackup, needsBackup } from '@/lib/map/safekeeping';
 import { useSync } from '@/lib/sync/useSync';
 import { ConnectDialog } from '@/components/sync/ConnectDialog';
+import { HistoryView } from '@/components/sync/HistoryView';
 import { boardMetrics, fitAllMetrics, fitsAllLanes, lineage, PHONE_MAX_WIDTH, windowStartFor } from '@/lib/map/geometry';
 import type { HistoryMeta } from '@/lib/map/history';
 import type { MapAction } from '@/lib/map/reducer';
@@ -107,6 +108,7 @@ export function MapScreen() {
   // Syncing to the server, so ChatGPT or Claude can read the map (MCP). Off until a key is entered.
   const sync = useSync({ doc, ready, isExample, replaceDoc: importDoc });
   const [connectOpen, setConnectOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
   // When the map changed here and on the server, open the dialog that asks which to keep.
   useEffect(() => {
     if (sync.conflict) setConnectOpen(true);
@@ -310,6 +312,7 @@ export function MapScreen() {
                 onOpenAiSettings={() => setSettingsOpen(true)}
                 onOpenConnect={() => setConnectOpen(true)}
                 syncHint={syncHint}
+                onOpenHistory={sync.key ? () => setHistoryOpen(true) : undefined}
               />
             ) : null}
           </>
@@ -388,6 +391,21 @@ export function MapScreen() {
       ) : null}
       {settingsOpen ? <AiSettingsDialog onClose={() => setSettingsOpen(false)} /> : null}
       {connectOpen ? <ConnectDialog sync={sync} onClose={() => setConnectOpen(false)} /> : null}
+      {historyOpen && sync.key ? (
+        <HistoryView
+          syncKey={sync.key}
+          onRestored={() => {
+            setHistoryOpen(false);
+            void sync.refresh();
+            setToast({
+              key: Date.now(),
+              message: 'Map restored. The version before it is in History.',
+              action: { label: 'History', run: () => setHistoryOpen(true) },
+            });
+          }}
+          onClose={() => setHistoryOpen(false)}
+        />
+      ) : null}
       {toast ? (
         <Toast
           key={toast.key}

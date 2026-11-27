@@ -2,12 +2,19 @@ import { mapReducer } from '../map/reducer';
 import type { MapDoc } from '../map/types';
 import { INSTRUCTIONS } from './method';
 import { callTool, TOOLS, type ToolContext } from './tools';
+import type { HistoryEntry } from '../sync/server/store';
+import { EDIT_TOOLS, isEditTool, planEdit } from './edit';
+import { HISTORY_TOOLS, historyText } from './history';
 import { isWriteTool, planWrite, WRITE_TOOLS } from './write';
 
 /** Where the map lives. `save` only succeeds on top of `baseVersion` (see sync/server/store.ts). */
 export interface MapStore {
   load(): Promise<{ doc: MapDoc; version: number } | null>;
   save(doc: MapDoc, baseVersion: number): Promise<{ ok: boolean }>;
+  /** Every version, oldest first. */
+  history?(): Promise<HistoryEntry[]>;
+  /** Puts version `seq` back as the newest. */
+  restore?(seq: number): Promise<{ ok: boolean } | null>;
 }
 
 /**
@@ -48,7 +55,7 @@ async function runWrite(name: string, args: Record<string, unknown>, store: MapS
   for (let attempt = 0; attempt < 2; attempt++) {
     const stored = await store.load();
     if (!stored) return { text: NOT_SYNCED, isError: true };
-    const plan = planWrite(name, args, stored.doc, now);
+    const plan = isEditTool(name) ? planEdit(name, args, stored.doc) : planWrite(name, args, stored.doc, now);
     if ('error' in plan) return { text: plan.error, isError: true };
     const next = mapReducer(stored.doc, plan.action);
     if (next === stored.doc) return { text: 'Nothing changed: that may already be saved.', isError: true };
@@ -57,6 +64,21 @@ async function runWrite(name: string, args: Record<string, unknown>, store: MapS
     }
   }
   return { text: 'The map was changing at the same moment. Please try again.', isError: true };
+}
+
+/** Lists the history, or restores a version (which is itself saved as a new version). */
+async function runHistory(name: string, args: Record<string, unknown>, store: MapStore) {
+  if (!store.history || !store.restore) return { text: 'History isn’t available here.', isError: true };
+  if (name === 'get_history') {
+    const limit = typeof args.limit === 'number' ? Math.min(50, Math.max(1, Math.floor(args.limit))) : 15;
+    return { text: historyText(await store.history(), limit), isError: false };
+  }
+  const seq = typeof args.version === 'number' ? args.version : Number(String(args.version ?? '').replace('#', ''));
+  if (!Number.isInteger(seq) || seq < 1) return { text: 'Say which version to restore, e.g. 12 from get_history.', isError: true };
+  const result = await store.restore(seq);
+  return result?.ok
+    ? { text: `Restored the map to #${seq}. That restore is itself a new version, so it can be undone too. Read get_map again.`, isError: false }
+    : { text: `There’s no version #${seq}.`, isError: true };
 }
 
 /** Answers one JSON-RPC message. Returns null for notifications, which get no answer. */
@@ -84,18 +106,27 @@ export async function handleMessage(message: unknown, store: MapStore, ctx: Tool
             ...tool,
             annotations: { title: tool.title, readOnlyHint: true, destructiveHint: false, openWorldHint: false },
           })),
-          ...WRITE_TOOLS.map((tool) => ({
+          ...[...WRITE_TOOLS, ...EDIT_TOOLS, ...HISTORY_TOOLS].map((tool) => ({
             ...tool,
-            annotations: { title: tool.title, readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+            annotations: {
+              title: tool.title,
+              readOnlyHint: tool.name === 'get_history',
+              destructiveHint: tool.name === 'remove_card',
+              idempotentHint: tool.name === 'get_history',
+              openWorldHint: false,
+            },
           })),
         ],
       });
     case 'tools/call': {
       const name = typeof params.name === 'string' ? params.name : '';
       const args = params.arguments && typeof params.arguments === 'object' ? (params.arguments as Record<string, unknown>) : {};
-      const { text, isError } = isWriteTool(name)
-        ? await runWrite(name, args, store, ctx.now)
-        : callTool(name, args, (await store.load())?.doc ?? null, ctx);
+      const { text, isError } =
+        name === 'get_history' || name === 'restore_version'
+          ? await runHistory(name, args, store)
+          : isWriteTool(name) || isEditTool(name)
+            ? await runWrite(name, args, store, ctx.now)
+            : callTool(name, args, (await store.load())?.doc ?? null, ctx);
       return ok(id, { content: [{ type: 'text', text }], isError });
     }
     case 'resources/list':

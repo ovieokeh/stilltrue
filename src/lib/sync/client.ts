@@ -106,3 +106,30 @@ export async function pushRemote(
 
 /** The address to paste into ChatGPT or Claude as a custom connector. The key is part of it. */
 export const connectorUrl = (key: string) => `${window.location.origin}/api/mcp/${encodeURIComponent(key)}`;
+
+/** One version in the server's history (see sync/server/store.ts). */
+export interface HistoryEntry {
+  seq: number;
+  version: number;
+  at: string;
+  source: 'app' | 'assistant' | 'restore';
+  summary: string[];
+  cards: number;
+}
+
+async function getJson<T>(key: string, path: string, init?: RequestInit): Promise<T | SyncError> {
+  try {
+    const response = await fetch(path, { ...init, headers: headers(key), cache: 'no-store' });
+    return response.ok ? ((await response.json()) as T) : await errorOf(response);
+  } catch {
+    return { code: 'offline', message: 'You seem to be offline.' };
+  }
+}
+
+export const isSyncError = (value: unknown): value is SyncError =>
+  !!value && typeof value === 'object' && 'code' in value && 'message' in value;
+
+export const fetchHistory = (key: string) => getJson<{ entries: HistoryEntry[] }>(key, '/api/sync/history');
+export const fetchSnapshot = (key: string, seq: number) => getJson<{ doc: MapDoc }>(key, `/api/sync/history/${seq}`);
+export const restoreVersion = (key: string, seq: number) =>
+  getJson<StoredMap>(key, '/api/sync/restore', { method: 'POST', body: JSON.stringify({ seq }) });

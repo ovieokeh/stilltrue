@@ -90,11 +90,19 @@ test('the protocol answers initialize, lists read-only tools, and ignores notifi
   };
   assert.deepEqual(
     list.result.tools.map((t) => t.name),
-    ['stilltrue_guide', 'get_map', 'get_tests', 'whats_next', 'start_test', 'log_moment', 'plan_test', 'record_result', 'check_in'],
+    [
+      'stilltrue_guide', 'get_map', 'get_tests', 'whats_next',
+      'start_test', 'log_moment', 'plan_test', 'record_result', 'check_in',
+      'add_card', 'edit_card', 'remove_card', 'link_cards', 'unlink_cards', 'rename_map',
+      'get_history', 'restore_version',
+    ],
   );
+  // Read tools (and get_history) are read-only; everything else writes. Only remove_card is destructive.
+  const read = new Set(['stilltrue_guide', 'get_map', 'get_tests', 'whats_next', 'get_history']);
+  for (const tool of list.result.tools) assert.equal(tool.annotations.readOnlyHint, read.has(tool.name), tool.name);
   assert.deepEqual(
-    list.result.tools.map((t) => t.annotations.readOnlyHint),
-    [true, true, true, true, false, false, false, false, false],
+    list.result.tools.filter((t) => (t.annotations as { destructiveHint?: boolean }).destructiveHint).map((t) => t.name),
+    ['remove_card'],
   );
   assert.equal(await handleMessage({ jsonrpc: '2.0', method: 'notifications/initialized' }, load, ctx), null);
   const unknown = await handleMessage({ jsonrpc: '2.0', id: 3, method: 'nope' }, load, ctx);
