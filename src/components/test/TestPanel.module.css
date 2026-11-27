@@ -471,10 +471,14 @@
     bottom: 0;
     left: 0;
     width: 100%;
-    height: calc(100dvh - var(--space-6));
+    height: calc(100dvh - var(--space-6) - env(safe-area-inset-top));
     border-width: 1px 0 0;
     border-radius: 18px 18px 0 0;
     animation-name: sheet-in;
+  }
+
+  .body {
+    padding-bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
   }
 
   /* The two main actions sit at the bottom, within thumb reach. */

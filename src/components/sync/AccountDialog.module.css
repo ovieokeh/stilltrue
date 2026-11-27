@@ -61,3 +61,21 @@
   flex: none;
   height: 34px;
 }
+
+/* The sign-in code: big, spaced digits. */
+.code {
+  font: 600 22px / 1 ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.3em;
+  text-align: center;
+}
+
+.inlineLink {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}

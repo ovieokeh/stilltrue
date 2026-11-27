@@ -29,6 +29,9 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
+  // Draw edge to edge, so the installed iPhone app reports its notch and home-indicator areas
+  // (env(safe-area-inset-*)). Elements pinned to an edge pad for them.
+  viewportFit: 'cover',
   themeColor: [
     { media: '(prefers-color-scheme: light)', color: '#ede8dd' },
     { media: '(prefers-color-scheme: dark)', color: '#141311' },

@@ -26,7 +26,7 @@ interface AccountDialogProps {
 }
 
 /**
- * Signed out: sign in with an emailed link (or a passkey) to sync the map across devices.
+ * Signed out: sign in with an emailed code (or a passkey) to sync the map across devices.
  * Signed in: sync status, a passkey for next time, coaching notes for assistants, and signing out.
  * When the map changed both here and in the account, it asks which copy to keep.
  */
@@ -38,21 +38,37 @@ export function AccountDialog({ sync, coachNotes, onSaveCoachNotes, onClose }: A
   );
 }
 
+const CODE_LENGTH = 6;
+
 function SignIn({ onClose }: { onClose: () => void }) {
   const [email, setEmail] = useState('');
   const [sentTo, setSentTo] = useState<string | null>(null);
+  const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const valid = /\S+@\S+\.\S+/.test(email.trim());
 
-  const sendLink = async () => {
+  const sendCode = async () => {
     if (!valid || busy) return;
     setBusy(true);
     setError(null);
-    const { error: failure } = await authClient.signIn.magicLink({ email: email.trim(), callbackURL: '/map' });
+    const { error: failure } = await authClient.emailOtp.sendVerificationOtp({ email: email.trim(), type: 'sign-in' });
     setBusy(false);
-    if (failure) setError(failure.message ?? 'The link couldn’t be sent.');
-    else setSentTo(email.trim());
+    if (failure) setError(failure.message ?? 'The code couldn’t be sent.');
+    else {
+      setSentTo(email.trim());
+      setCode('');
+    }
+  };
+
+  const checkCode = async (value: string) => {
+    if (!sentTo || value.length !== CODE_LENGTH || busy) return;
+    setBusy(true);
+    setError(null);
+    const { error: failure } = await authClient.signIn.emailOtp({ email: sentTo, otp: value });
+    setBusy(false);
+    // On success the session changes and the dialog shows the account instead.
+    if (failure) setError(failure.message ?? 'That code didn’t work. Check it, or send a new one.');
   };
 
   const usePasskey = async () => {
@@ -61,13 +77,20 @@ function SignIn({ onClose }: { onClose: () => void }) {
     if (result?.error) setError(result.error.message ?? 'That passkey didn’t work.');
   };
 
+  const errorLine = error ? (
+    <p className={styles.error} role="alert">
+      {error}
+    </p>
+  ) : null;
+
   if (sentTo) {
     return (
       <Dialog
-        title="Check your email"
-        subtitle={`A sign-in link is on its way to ${sentTo}. Open it on this device. It works once and expires in 15 minutes.`}
+        key="code"
+        title="Enter your code"
+        subtitle={`We sent a ${CODE_LENGTH}-digit code to ${sentTo}. It expires in 10 minutes.`}
         icon={<LinkedCardsIcon size={20} />}
-        onSubmit={onClose}
+        onSubmit={() => void checkCode(code)}
         onClose={onClose}
         footer={
           <>
@@ -75,23 +98,47 @@ function SignIn({ onClose }: { onClose: () => void }) {
               Use another email
             </button>
             <span className={dialogStyles.grow} />
-            <button type="submit" className={dialogStyles.primary}>
-              Done
+            <button type="submit" className={dialogStyles.primary} disabled={code.length !== CODE_LENGTH || busy}>
+              {busy ? 'Checking…' : 'Sign in'}
             </button>
           </>
         }
       >
-        {null}
+        <label className={dialogStyles.field}>
+          <span className={dialogStyles.label}>Code</span>
+          <input
+            className={`${dialogStyles.input} ${styles.code}`}
+            type="text"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            maxLength={CODE_LENGTH}
+            value={code}
+            onChange={(event) => {
+              const digits = event.target.value.replace(/\D/g, '').slice(0, CODE_LENGTH);
+              setCode(digits);
+              if (digits.length === CODE_LENGTH) void checkCode(digits);
+            }}
+          />
+        </label>
+        <p className={styles.note}>
+          Not there? Check spam, or{' '}
+          <button type="button" className={styles.inlineLink} disabled={busy} onClick={() => void sendCode()}>
+            send a new code
+          </button>
+          .
+        </p>
+        {errorLine}
       </Dialog>
     );
   }
 
   return (
     <Dialog
+      key="email"
       title="Sign in to sync"
       subtitle="Your map stays on this device until you sign in. Signed in, it syncs across your devices, keeps a history of every change, and assistants like ChatGPT can reach it."
       icon={<LinkedCardsIcon size={20} />}
-      onSubmit={() => void sendLink()}
+      onSubmit={() => void sendCode()}
       onClose={onClose}
       footer={
         <>
@@ -102,7 +149,7 @@ function SignIn({ onClose }: { onClose: () => void }) {
           ) : null}
           <span className={dialogStyles.grow} />
           <button type="submit" className={dialogStyles.primary} disabled={!valid || busy}>
-            {busy ? 'Sending…' : 'Email me a link'}
+            {busy ? 'Sending…' : 'Email me a code'}
           </button>
         </>
       }
@@ -118,12 +165,8 @@ function SignIn({ onClose }: { onClose: () => void }) {
           onChange={(event) => setEmail(event.target.value)}
         />
       </label>
-      <p className={styles.note}>No password. We email you a link, and you can add a passkey once you’re in.</p>
-      {error ? (
-        <p className={styles.error} role="alert">
-          {error}
-        </p>
-      ) : null}
+      <p className={styles.note}>No password. We email you a code, and you can add a passkey once you’re in.</p>
+      {errorLine}
     </Dialog>
   );
 }

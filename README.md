@@ -45,7 +45,9 @@ a hidden honeypot field and allows 5 messages per visitor per hour.
 
 StillTrue works without an account: the map stays in the browser. Signing in (⋯ → Sign in to sync…)
 syncs it across devices, keeps a history of every change, and lets assistants reach it. Sign-in is
-an emailed link (Better Auth's magic link), then optionally a passkey.
+a 6-digit code sent by email (Better Auth's email OTP), then optionally a passkey. A code rather
+than a link, because an installed web app on iPhone has its own storage: an emailed link opens the
+browser, so it can't sign the installed app in.
 
 Server settings (Coolify: Environment Variables):
 
@@ -54,7 +56,7 @@ Server settings (Coolify: Environment Variables):
 | `BETTER_AUTH_SECRET` | yes | 32+ random bytes: `openssl rand -base64 32` |
 | `BETTER_AUTH_URL` | yes | The site's address, e.g. `https://stilltrue.k3olabs.com`. Passkeys are tied to it |
 | `STILLTRUE_OWNER_EMAIL` | for the move | The account that inherits the map synced before accounts, and that the old connector URL reads |
-| `SMTP_*` | yes | Sign-in links use the same mail settings as feedback (above) |
+| `SMTP_*` | yes | Sign-in codes use the same mail settings as feedback (above) |
 | `STILLTRUE_SYNC_KEY` | until OAuth | Keeps the old connector URL (`/api/mcp/<key>`) working for the owner |
 
 Everything lives in one SQLite file, `stilltrue.db`, in `/app/data`: mount a volume there (Coolify:

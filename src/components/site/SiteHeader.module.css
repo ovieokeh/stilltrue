@@ -36,3 +36,21 @@
     padding: var(--space-2) var(--space-1) var(--space-2) var(--space-4);
   }
 }
+
+/* Edge to edge on phones: keep clear of the status bar, the notch and rounded corners. */
+.header,
+.contained {
+  padding-top: max(var(--space-2), env(safe-area-inset-top));
+  padding-left: max(var(--space-4), env(safe-area-inset-left));
+  padding-right: max(var(--space-1), env(safe-area-inset-right));
+}
+
+@media (min-width: 761px) {
+  .header {
+    padding: 14px 36px;
+  }
+
+  .contained {
+    padding: var(--space-5) var(--space-6);
+  }
+}
