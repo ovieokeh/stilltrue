@@ -45,7 +45,8 @@ a hidden honeypot field and allows 5 messages per visitor per hour.
 
 StillTrue can act as an MCP server, so an assistant can read your map and tests and guide you
 with them. It works with anything that supports remote MCP connectors (ChatGPT, Claude).
-For now it is read-only and has one owner: one map, guarded by one key.
+It can read the map and save the test loop (moments, tests, results, check-ins), but never edits
+the map's cards. One owner for now: one map, guarded by one key.
 
 1. Make a key and set it on the server as `STILLTRUE_SYNC_KEY` (at least 24 characters):
 
@@ -61,12 +62,14 @@ For now it is read-only and has one owner: one map, guarded by one key.
    with no authentication.
 
 The key is part of the connector URL, so treat the URL as a secret: anyone with it can read your
-map. Before other people use this, it needs accounts and OAuth instead.
+map and add to your tests. Before other people use this, it needs accounts and OAuth instead.
 
 - `GET`/`PUT /api/sync`: the server copy, with `Authorization: Bearer <key>`. A write must name
   the version it builds on, or it gets a 409 with the newer copy.
 - `POST /api/mcp/<key>`: the MCP server (Streamable HTTP, stateless, JSON answers). Tools:
-  `stilltrue_guide` (how to guide, plus what's due), `get_map`, `get_tests`, `whats_next`.
+  `stilltrue_guide` (how to guide, plus what's due), `get_map`, `get_tests`, `whats_next`, and the
+  writes `start_test`, `log_moment`, `plan_test`, `record_result`, `check_in`. Writes use the app's
+  own reducer (`src/lib/test/actions.ts`) and save on top of the current version, retrying once.
   The guide text is in `src/lib/mcp/method.ts`.
 
 ### Install as an app

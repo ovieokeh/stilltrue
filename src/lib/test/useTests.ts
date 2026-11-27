@@ -1,28 +1,21 @@
 'use client';
 
 import { useMemo } from 'react';
-import { createId } from '../id';
-import type { MapAction } from '../map/reducer';
 import type { MapDoc } from '../map/types';
 import type { MapDispatch } from '../map/useMapDoc';
+import {
+  checkInAction,
+  logMomentAction,
+  planTestAction,
+  recordResultAction,
+  startTestAction,
+  type CheckInInput,
+  type ResultInput,
+} from './actions';
 import { activeRuns, pastRuns } from './logic';
-import type { Moment, NextStep, Outcome, TestPlan } from './types';
+import type { Moment, TestPlan } from './types';
 
-export interface ResultInput {
-  happened: string;
-  learned: string;
-  outcome: Outcome | null;
-  rating: number;
-}
-
-export interface CheckInInput {
-  /** Anything else noticed this week. */
-  moment: { kind: Moment['kind']; text: string } | null;
-  /** The open test's outcome, if it was run. */
-  result: ({ testId: string } & ResultInput) | null;
-  rating: number;
-  next: NextStep;
-}
+export type { CheckInInput, ResultInput } from './actions';
 
 const now = () => new Date().toISOString();
 
@@ -35,49 +28,28 @@ export function useTests(doc: MapDoc, dispatch: MapDispatch) {
   const runs = useMemo(() => activeRuns(doc), [doc]);
   const past = useMemo(() => pastRuns(doc), [doc]);
 
-  return useMemo(() => {
-    const moment = (kind: Moment['kind'], text: string, at = now()): Moment => ({
-      id: createId(),
-      type: 'moment',
-      kind,
-      at,
-      text: text.trim(),
-    });
-
-    return {
+  return useMemo(
+    () => ({
       runs,
       past,
 
       /** Starts testing an assumption and returns the new run's id. */
       start(cardId: string, rating: number): string {
-        const id = createId();
-        dispatch(
-          { type: 'startTest', run: { id, cardId, startedAt: now(), startRating: rating, events: [], endedAt: null } },
-          { label: 'start test' },
-        );
-        return id;
+        const { runId, action } = startTestAction(cardId, rating);
+        dispatch(action, { label: 'start test' });
+        return runId;
       },
 
       logMoment(runId: string, kind: Moment['kind'], text: string) {
-        dispatch({ type: 'addTestEvent', runId, event: moment(kind, text) }, { label: 'log moment' });
+        dispatch(logMomentAction(runId, kind, text), { label: 'log moment' });
       },
 
       planTest(runId: string, plan: TestPlan) {
-        dispatch(
-          {
-            type: 'addTestEvent',
-            runId,
-            event: { id: createId(), type: 'test', at: now(), plan, result: null, skipped: false },
-          },
-          { label: 'plan test' },
-        );
+        dispatch(planTestAction(runId, plan).action, { label: 'plan test' });
       },
 
       recordResult(runId: string, testId: string, result: ResultInput) {
-        dispatch(
-          { type: 'updateTest', runId, testId, patch: { result: { at: now(), ...result } } },
-          { label: 'record result' },
-        );
+        dispatch(recordResultAction(runId, testId, result), { label: 'record result' });
       },
 
       skipTest(runId: string, testId: string) {
@@ -90,29 +62,15 @@ export function useTests(doc: MapDoc, dispatch: MapDispatch) {
 
       /** The weekly check-in, saved as one step. */
       checkIn(runId: string, input: CheckInInput) {
-        const at = now();
-        const actions: MapAction[] = [];
-        if (input.moment?.text.trim()) {
-          actions.push({ type: 'addTestEvent', runId, event: moment(input.moment.kind, input.moment.text, at) });
-        }
-        if (input.result) {
-          const { testId, ...result } = input.result;
-          actions.push({ type: 'updateTest', runId, testId, patch: { result: { at, ...result } } });
-        }
-        actions.push({
-          type: 'addTestEvent',
-          runId,
-          event: { id: createId(), type: 'checkin', at, rating: input.rating, next: input.next },
-        });
-        if (input.next === 'done') actions.push({ type: 'endTest', runId, at });
-        dispatch({ type: 'batch', actions }, { label: 'check in' });
+        dispatch(checkInAction(runId, input), { label: 'check in' });
       },
 
       stop(runId: string) {
         dispatch({ type: 'endTest', runId, at: now() }, { label: 'stop testing' });
       },
-    };
-  }, [dispatch, past, runs]);
+    }),
+    [dispatch, past, runs],
+  );
 }
 
 export type TestsState = ReturnType<typeof useTests>;

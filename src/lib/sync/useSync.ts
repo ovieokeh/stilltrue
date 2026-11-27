@@ -145,7 +145,8 @@ export function useSync({ doc, ready, isExample, replaceDoc }: UseSyncArgs) {
   useEffect(() => {
     if (!ready || isExample || !key || conflict || !isDirty(doc)) return;
     const timer = window.setTimeout(() => {
-      if (busy.current) return;
+      // Check again: a pull may have sent or replaced the map while this waited.
+      if (busy.current || !isDirty(docRef.current)) return;
       busy.current = true;
       setStatus('syncing');
       void push(key, docRef.current, getSyncState()?.version ?? 0).finally(() => {

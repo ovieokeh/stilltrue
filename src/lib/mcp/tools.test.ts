@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { MapDoc } from '../map/types';
-import { handleMessage } from './protocol';
+import { handleMessage, type MapStore } from './protocol';
 import { callTool, mapText, nextText, testsText } from './tools';
 
 const now = new Date('2026-11-27T12:00:00Z');
@@ -78,7 +78,7 @@ test('without a synced map, the guide still explains and points to the app', () 
 });
 
 test('the protocol answers initialize, lists read-only tools, and ignores notifications', async () => {
-  const load = async () => doc;
+  const load: MapStore = { load: async () => ({ doc, version: 1 }), save: async () => ({ ok: true }) };
   const init = await handleMessage(
     { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18' } },
     load,
@@ -90,10 +90,104 @@ test('the protocol answers initialize, lists read-only tools, and ignores notifi
   };
   assert.deepEqual(
     list.result.tools.map((t) => t.name),
-    ['stilltrue_guide', 'get_map', 'get_tests', 'whats_next'],
+    ['stilltrue_guide', 'get_map', 'get_tests', 'whats_next', 'start_test', 'log_moment', 'plan_test', 'record_result', 'check_in'],
   );
-  assert.ok(list.result.tools.every((t) => t.annotations.readOnlyHint));
+  assert.deepEqual(
+    list.result.tools.map((t) => t.annotations.readOnlyHint),
+    [true, true, true, true, false, false, false, false, false],
+  );
   assert.equal(await handleMessage({ jsonrpc: '2.0', method: 'notifications/initialized' }, load, ctx), null);
   const unknown = await handleMessage({ jsonrpc: '2.0', id: 3, method: 'nope' }, load, ctx);
   assert.equal((unknown as { error: { code: number } }).error.code, -32601);
+});
+
+/** An in-memory store that behaves like the server's: saves only on top of the current version. */
+function memoryStore(initial: MapDoc) {
+  const state = { doc: initial, version: 1 };
+  const store: MapStore = {
+    load: async () => ({ doc: state.doc, version: state.version }),
+    save: async (next, base) => {
+      if (base !== state.version) return { ok: false };
+      state.doc = next;
+      state.version += 1;
+      return { ok: true };
+    },
+  };
+  return { state, store };
+}
+
+const call = async (store: MapStore, name: string, args: Record<string, unknown>) => {
+  const answer = (await handleMessage({ jsonrpc: '2.0', id: 9, method: 'tools/call', params: { name, arguments: args } }, store, ctx)) as {
+    result: { content: Array<{ text: string }>; isError: boolean };
+  };
+  return { text: answer.result.content[0].text, isError: answer.result.isError };
+};
+
+test('write tools save moments, results and check-ins through the app’s reducer', async () => {
+  const { state, store } = memoryStore(doc);
+  const moment = await call(store, 'log_moment', { assumption: 'a1', kind: 'showed_up', text: 'Rewrote a deck at 11pm.' });
+  assert.equal(moment.isError, false);
+  assert.match(moment.text, /Logged a moment it showed up for A1/);
+
+  const result = await call(store, 'record_result', {
+    assumption: 'A1',
+    happened: 'They thanked me.',
+    learned: 'Rough is fine early on.',
+    outcome: 'better',
+    rating: 65,
+  });
+  assert.match(result.text, /Recorded the result for A1: better, now at 65/);
+
+  const checkIn = await call(store, 'check_in', { assumption: 'A1', rating: 60, next: 'done' });
+  assert.equal(checkIn.isError, false);
+  assert.equal(state.version, 4);
+  const run = state.doc.tests![0];
+  assert.equal(run.endedAt !== null, true);
+  assert.deepEqual(
+    run.events.map((e) => e.type),
+    ['moment', 'test', 'moment', 'checkin'],
+  );
+});
+
+test('write tools explain what’s wrong instead of guessing', async () => {
+  const { state, store } = memoryStore(doc);
+  assert.match((await call(store, 'log_moment', { assumption: 'A2', kind: 'showed_up', text: 'x' })).text, /isn’t being tested yet/);
+  assert.match((await call(store, 'start_test', { assumption: 'A1', rating: 50 })).text, /already being tested/);
+  assert.match((await call(store, 'check_in', { assumption: 'A9', rating: 50, next: 'notice' })).text, /No big assumption called A9/);
+  assert.match((await call(store, 'check_in', { assumption: 'A1', rating: 150, next: 'notice' })).text, /don’t fit/);
+  assert.equal(state.version, 1);
+});
+
+test('starting a test, then a result with no planned test saves both', async () => {
+  const { state, store } = memoryStore(doc);
+  assert.equal((await call(store, 'start_test', { assumption: 'A2', rating: 70 })).isError, false);
+  const saved = await call(store, 'record_result', {
+    assumption: 'A2',
+    happened: 'Took a day off; nothing broke.',
+    learned: 'The team copes.',
+    outcome: 'better',
+    rating: 55,
+    action: 'Take Friday off without checking Slack',
+  });
+  assert.match(saved.text, /Saved the test and its result for A2/);
+  const run = state.doc.tests!.find((r) => r.cardId === 'a2')!;
+  assert.equal(run.events.length, 1);
+});
+
+test('a write retries once when the map changed underneath it', async () => {
+  const { state, store } = memoryStore(doc);
+  let first = true;
+  const racy: MapStore = {
+    load: store.load,
+    save: async (next, base) => {
+      if (first) {
+        first = false;
+        state.version += 1; // the app synced in between
+        return { ok: false };
+      }
+      return store.save(next, base);
+    },
+  };
+  assert.equal((await call(racy, 'log_moment', { assumption: 'A1', kind: 'counterexample', text: 'Shipped at 80%.' })).isError, false);
+  assert.equal(state.version, 3);
 });

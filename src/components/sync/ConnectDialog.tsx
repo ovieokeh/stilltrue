@@ -37,7 +37,7 @@ export function ConnectDialog({ sync, onClose }: { sync: SyncApi; onClose: () =>
     return (
       <Dialog
         title="Connect an assistant"
-        subtitle="Let ChatGPT or Claude read your map and tests, and guide you with them. Your map is copied to the StillTrue server so they can reach it."
+        subtitle="Let ChatGPT or Claude read your map, guide you with it, and save moments, tests and check-ins. Your map is copied to the StillTrue server so they can reach it."
         icon={<LinkedCardsIcon size={20} />}
         onSubmit={() => void connect()}
         onClose={onClose}
@@ -145,7 +145,7 @@ export function ConnectDialog({ sync, onClose }: { sync: SyncApi; onClose: () =>
         </li>
         <li>Then ask it something like “What’s due in StillTrue?”</li>
       </ul>
-      <p className={styles.note}>Keep this URL private. Anyone with it can read your map.</p>
+      <p className={styles.note}>Keep this URL private. Anyone with it can read your map and add to your tests.</p>
     </Dialog>
   );
 }

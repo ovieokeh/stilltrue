@@ -21,7 +21,7 @@ import type { TestRun } from '../test/types';
 import { method } from './method';
 
 /**
- * StillTrue's MCP tools, read-only for now. Each returns plain text written for an assistant to read.
+ * StillTrue's read tools. Each returns plain text written for an assistant to read. (Write tools: write.ts.)
  * Cards get short labels by lane and order (G1, I2, W1, C1, A1) so the text stays readable.
  */
 
@@ -29,7 +29,7 @@ export interface ToolDef {
   name: string;
   title: string;
   description: string;
-  inputSchema: { type: 'object'; properties: Record<string, unknown>; additionalProperties: false };
+  inputSchema: { type: 'object'; properties: Record<string, unknown>; required?: string[]; additionalProperties: false };
 }
 
 const noInput = { type: 'object' as const, properties: {}, additionalProperties: false as const };
@@ -78,7 +78,7 @@ const day = (iso: string) => iso.slice(0, 10);
 const quote = (card: MapCard | undefined) => (card ? `“${card.text.trim() || COLUMNS[card.col].placeholder}”` : '(missing card)');
 
 /** Short labels for every card: lane letter plus position, e.g. W2. */
-function labels(doc: MapDoc): Map<string, string> {
+export function labels(doc: MapDoc): Map<string, string> {
   const result = new Map<string, string>();
   COLUMNS.forEach((_, col) => columnIds(doc.cards, col).forEach((id, i) => result.set(id, `${LETTERS[col]}${i + 1}`)));
   return result;
@@ -142,13 +142,17 @@ function runText(doc: MapDoc, run: TestRun, now: Date): string {
     lines.push('Note: the evidence leans against the assumption, but the rating hasn’t moved. That gap is normal; explore it gently.');
   }
 
+  // Tests are labelled T1, T2… in the order they were planned, for record_result.
+  const allTests = run.events.filter(isTest);
+  const tag = (id: string) => `T${allTests.findIndex((test) => test.id === id) + 1}`;
   const open = openTests(run);
   if (open.length) {
     lines.push('', 'Planned tests, not recorded yet:');
     for (const test of open) {
       const when = test.plan.when ? `for ${day(test.plan.when)}` : 'no date';
       const cue = test.plan.cue ? `; cue: ${test.plan.cue}` : '';
-      lines.push(`- ${when}: “${test.plan.action}”${cue}. If the assumption were true, expected: “${test.plan.expect}”`);
+      const expect = test.plan.expect ? ` If the assumption were true, expected: “${test.plan.expect}”` : '';
+      lines.push(`- ${tag(test.id)}, ${when}: “${test.plan.action}”${cue}.${expect}`);
     }
   }
   const done = run.events.filter(isTest).filter((test) => test.result);
@@ -157,7 +161,7 @@ function runText(doc: MapDoc, run: TestRun, now: Date): string {
     for (const test of done) {
       const r = test.result!;
       lines.push(
-        `- ${day(r.at)}: did “${test.plan.action}”. Happened: “${r.happened}”. Learned: “${r.learned}”.` +
+        `- ${tag(test.id)}, ${day(r.at)}: did “${test.plan.action}”. Happened: “${r.happened}”. Learned: “${r.learned}”.` +
           ` Outcome: ${r.outcome ?? 'not said'}. Rating after: ${r.rating}.`,
       );
     }
