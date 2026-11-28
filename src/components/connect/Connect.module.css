@@ -1,0 +1,27 @@
+.page {
+  min-height: 100dvh;
+  background: var(--color-desk);
+}
+
+.list {
+  margin: 0;
+  padding-left: 1.2em;
+  color: var(--color-ink);
+  font: 400 14px / 1.5 var(--font-sans);
+}
+
+.list li + li {
+  margin-top: 6px;
+}
+
+.note {
+  margin: 0;
+  color: var(--color-pencil);
+  font: 400 13px / 1.45 var(--font-sans);
+}
+
+.error {
+  margin: 0;
+  color: var(--color-warn);
+  font: 400 13px / 1.45 var(--font-sans);
+}

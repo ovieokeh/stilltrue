@@ -7,6 +7,7 @@ import { authClient, passkeysSupported } from '@/lib/auth/client';
 import { MAX_COACH_NOTES } from '@/lib/map/storage';
 import type { SyncApi } from '@/lib/sync/useSync';
 import styles from './AccountDialog.module.css';
+import { AssistantsSection } from './AssistantsSection';
 
 const ago = (iso: string | null) => {
   if (!iso) return 'not yet';
@@ -40,7 +41,19 @@ export function AccountDialog({ sync, coachNotes, onSaveCoachNotes, onClose }: A
 
 const CODE_LENGTH = 6;
 
-function SignIn({ onClose }: { onClose: () => void }) {
+const SIGN_IN_SUBTITLE =
+  'Your map stays on this device until you sign in. Signed in, it syncs across your devices, keeps a history of every change, and assistants like ChatGPT can reach it.';
+
+/** Sign in with an emailed code or a passkey. Also used on /connect, when an assistant asks to connect. */
+export function SignIn({
+  onClose,
+  title = 'Sign in to sync',
+  subtitle = SIGN_IN_SUBTITLE,
+}: {
+  onClose: () => void;
+  title?: string;
+  subtitle?: string;
+}) {
   const [email, setEmail] = useState('');
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [code, setCode] = useState('');
@@ -135,8 +148,8 @@ function SignIn({ onClose }: { onClose: () => void }) {
   return (
     <Dialog
       key="email"
-      title="Sign in to sync"
-      subtitle="Your map stays on this device until you sign in. Signed in, it syncs across your devices, keeps a history of every change, and assistants like ChatGPT can reach it."
+      title={title}
+      subtitle={subtitle}
       icon={<LinkedCardsIcon size={20} />}
       onSubmit={() => void sendCode()}
       onClose={onClose}
@@ -274,6 +287,8 @@ function SignedIn({ sync, coachNotes, onSaveCoachNotes, onClose }: AccountDialog
           </button>
         </div>
       </div>
+
+      <AssistantsSection />
 
       <p className={styles.note}>
         <a className={styles.inlineLink} href="/privacy" target="_blank" rel="noopener">

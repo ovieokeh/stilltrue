@@ -112,3 +112,50 @@
 .deleteList li + li {
   margin-top: 6px;
 }
+
+.address {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.address code {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  background: var(--color-accent-soft);
+  font: 500 12.5px / 1.2 ui-monospace, SFMono-Regular, Menlo, monospace;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.address button,
+.assistants button {
+  flex: none;
+  height: 34px;
+}
+
+.assistants {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.assistants li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.assistants li > span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font: 400 14px / 1.4 var(--font-sans);
+}

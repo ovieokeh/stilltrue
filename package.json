@@ -12,6 +12,10 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.13.0",
+    "@better-auth/cimd": "1.7.23",
+    "@better-auth/core": "1.7.23",
+    "@better-auth/mcp": "1.7.23",
+    "@better-auth/oauth-provider": "1.7.23",
     "@better-auth/passkey": "1.7.23",
     "better-auth": "1.7.23",
     "better-sqlite3": "13.1.1",

@@ -1,8 +1,11 @@
+import { cimd } from '@better-auth/cimd';
+import { fetchClientMetadataResource } from '@better-auth/cimd/node';
+import { mcp } from '@better-auth/mcp';
 import { passkey } from '@better-auth/passkey';
 import { betterAuth } from 'better-auth';
 import { getMigrations } from 'better-auth/db/migration';
 import { nextCookies } from 'better-auth/next-js';
-import { emailOTP } from 'better-auth/plugins';
+import { emailOTP, jwt } from 'better-auth/plugins';
 import { getDb } from '@/lib/server/db';
 import { mailConfigured, sendMail } from '@/lib/server/mail';
 
@@ -16,13 +19,19 @@ import { mailConfigured, sendMail } from '@/lib/server/mail';
 
 const CODE_MINUTES = 10;
 
+const siteUrl = () => new URL(process.env.BETTER_AUTH_URL || 'http://localhost:3000');
+
+/** The MCP server's address, which assistants connect to. Access tokens are issued for it alone. */
+export const mcpResource = () => `${siteUrl().origin}/api/mcp`;
+
 function buildAuth() {
-  const base = new URL(process.env.BETTER_AUTH_URL || 'http://localhost:3000');
+  const base = siteUrl();
   return betterAuth({
     appName: 'StillTrue',
     baseURL: base.origin,
     secret: process.env.BETTER_AUTH_SECRET,
     database: getDb(),
+    disabledPaths: ['/token'],
     // Stay signed in for 60 days; each visit after a day pushes that out.
     session: { expiresIn: 60 * 60 * 24 * 60, updateAge: 60 * 60 * 24 },
     plugins: [
@@ -48,6 +57,22 @@ function buildAuth() {
         },
       }),
       passkey({ rpName: 'StillTrue', rpID: base.hostname, origin: base.origin }),
+      // Assistants (ChatGPT, Claude) sign in with OAuth. The JWT plugin signs their access tokens; its own
+      // session-token route and header are off, since nothing here uses them.
+      jwt({ disableSettingJwtHeader: true }),
+      mcp({
+        resource: mcpResource(),
+        loginPage: '/connect',
+        consentPage: '/connect/allow',
+        scopes: ['openid', 'profile', 'email', 'offline_access'],
+        // Assistants register themselves: by a Client ID Metadata Document (cimd, below) when they
+        // support it, otherwise by open dynamic registration. Either way, nothing happens until the
+        // person signs in and allows it on the consent page.
+        allowDynamicClientRegistration: true,
+        allowUnauthenticatedClientRegistration: true,
+        clientRegistrationDefaultApplicationType: 'infer',
+      }),
+      cimd({ fetchClientMetadataResource, metadataProfile: 'mcp-2026-07-28' }),
       // Must stay last: sets cookies from server actions.
       nextCookies(),
     ],

@@ -32,7 +32,7 @@ export default function PrivacyPage() {
         <ul>
           <li>
             <b>What’s kept:</b> your email address, your map, every saved version of it (the history), your coaching
-            notes, and any passkeys you add (a public key only; your fingerprint or face never leaves your device).
+            notes, the assistants you connect, and any passkeys you add (a public key only; your fingerprint or face never leaves your device).
           </li>
           <li>
             <b>Where:</b> one database on a server we run ourselves, not a third-party app service.
@@ -64,8 +64,9 @@ export default function PrivacyPage() {
           those requests. We never store or log it.
         </p>
         <p>
-          If you connect an assistant such as ChatGPT or Claude, it can read and change your map. What it does with
-          what it reads is governed by that assistant’s own privacy terms.
+          If you connect an assistant such as ChatGPT or Claude, you sign in and choose to allow it. It can then read
+          and change your map until you disconnect it in <b>Account</b>, which ends its access at once. What it does
+          with what it reads is governed by that assistant’s own privacy terms.
         </p>
 
         <h2>Feedback</h2>

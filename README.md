@@ -95,8 +95,29 @@ The privacy page (`/privacy`) describes all of this in plain words. Update it wh
 
 StillTrue is an MCP server, so an assistant can read the map, edit it (cards, links, title) and save
 the test loop (moments, tests, results, check-ins). Every change is a version, so anything can be
-seen and undone. For now the connector URL is `/api/mcp/<STILLTRUE_SYNC_KEY>` and reads the owner's
-map; treat it as a secret. Signing in with OAuth replaces it next.
+seen and undone.
+
+**Connecting.** In ChatGPT or Claude, add a connector (custom MCP server) with the address
+`https://<site>/api/mcp`. The assistant finds the sign-in itself, sends you to `/connect` to sign in,
+then to `/connect/allow` to allow it. ⋯ → Account… shows that address and the connected assistants,
+with Disconnect.
+
+How it works (Better Auth plugins, `src/lib/auth/server.ts`):
+
+- `mcp()` makes the site an OAuth server for the MCP resource `<site>/api/mcp`. `jwt()` signs the
+  access tokens (1 hour; refresh tokens 30 days). Its own `/token` route is disabled.
+- Assistants register by Client ID Metadata Document (`cimd()`) or by open dynamic registration.
+  Registering grants nothing: only the person's consent does.
+- Discovery is at the site root (`src/app/.well-known/[...path]/route.ts`):
+  `/.well-known/oauth-protected-resource/api/mcp` and `/.well-known/oauth-authorization-server/api/auth`.
+- `POST /api/mcp` verifies the token (signature, issuer, audience, expiry) and then checks that the
+  account still allows that assistant (`src/lib/server/connections.ts`), so Disconnect ends access at
+  once. Without a token it answers 401 with a `WWW-Authenticate` pointer to the discovery document.
+- Deleting an account removes its connections and tokens. Restoring a backup clears every
+  connection, so assistants connect again.
+
+The old secret URL `/api/mcp/<STILLTRUE_SYNC_KEY>` still reads the owner's map. Once the owner has
+reconnected through OAuth, remove `STILLTRUE_SYNC_KEY` and it answers 404.
 
 - `GET`/`PUT /api/sync`: the signed-in account's map (the session cookie says whose). A write must
   name the version it builds on, or it gets a 409 with the newer copy.
@@ -104,7 +125,7 @@ map; treat it as a secret. Signing in with OAuth replaces it next.
   (`src/lib/map/diff.ts`). App edits within 10 minutes merge into one entry. `GET /api/sync/history`,
   `GET /api/sync/history/<n>`, and `POST /api/sync/restore` (saves the old version as a new one).
   In the app: ⋯ → History… shows the map at each version, with changes in amber.
-- `POST /api/mcp/<key>`: the MCP server (Streamable HTTP, stateless, JSON answers). Tools:
+- `POST /api/mcp`: the MCP server (Streamable HTTP, stateless, JSON answers). Tools:
   `stilltrue_guide` (how to guide, plus what's due), `get_map`, `get_tests`, `whats_next`, and the
   test-loop writes `start_test`, `log_moment`, `plan_test`, `record_result`, `check_in`, the map edits
   `add_card`, `edit_card`, `remove_card`, `link_cards`, `unlink_cards`, `rename_map`, and

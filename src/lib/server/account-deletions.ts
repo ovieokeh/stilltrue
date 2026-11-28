@@ -35,7 +35,7 @@ export function purgeAccount(db: Database.Database, { userId, purgeLegacy }: Del
   db.prepare('DELETE FROM map_history WHERE user_id = ?').run(userId);
   db.prepare('DELETE FROM map WHERE user_id = ?').run(userId);
   // A snapshot taken before the first sign-in may have no Better Auth tables yet.
-  for (const table of ['passkey', 'session', 'account']) {
+  for (const table of ['passkey', 'session', 'account', 'oauthConsent', 'oauthAccessToken', 'oauthRefreshToken', 'oauthClient']) {
     if (hasTable(db, table)) db.prepare(`DELETE FROM "${table}" WHERE "userId" = ?`).run(userId);
   }
   if (hasTable(db, 'user')) db.prepare('DELETE FROM "user" WHERE id = ?').run(userId);
@@ -56,7 +56,13 @@ export function recoverAccounts(db: Database.Database, restoring: boolean) {
       for (const deletion of log.prepare('SELECT userId, purgeLegacy FROM deleted_account').all() as Deletion[]) {
         purgeAccount(db, deletion);
       }
-      if (restoring && hasTable(db, 'session')) db.exec('DELETE FROM "session"');
+      // A restored snapshot can hold sign-ins and assistant connections that were ended since it was
+      // taken. Clear them all: people sign in again, and assistants are connected again.
+      if (restoring) {
+        for (const table of ['session', 'oauthConsent', 'oauthAccessToken', 'oauthRefreshToken']) {
+          if (hasTable(db, table)) db.exec(`DELETE FROM "${table}"`);
+        }
+      }
     }).immediate();
   } finally {
     log.close();
