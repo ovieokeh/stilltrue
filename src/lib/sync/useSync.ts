@@ -5,11 +5,13 @@ import { authClient } from '@/lib/auth/client';
 import { createBlankMap } from '@/lib/map/seed';
 import type { MapDoc } from '@/lib/map/types';
 import {
+  deleteAccountRemote,
   fetchRemote,
   forgetOldSyncKey,
   getMapOwner,
   getSyncState,
   hashDoc,
+  isSyncError,
   pushRemote,
   setMapOwner,
   setSyncState,
@@ -31,7 +33,8 @@ interface UseSyncArgs {
   replaceDoc: (doc: MapDoc) => void;
 }
 
-const hasContent = (doc: MapDoc) => doc.cards.some((card) => card.text.trim()) || !!doc.tests?.length;
+const hasContent = (doc: MapDoc) =>
+  !!doc.title.trim() || !!doc.coach?.notes.trim() || doc.cards.some((card) => card.text.trim()) || !!doc.tests?.length;
 
 /**
  * Keeps this browser's map and the signed-in account's copy the same, across devices and for assistants.
@@ -110,29 +113,26 @@ export function useSync({ doc, ready, isExample, replaceDoc }: UseSyncArgs) {
         const local = docRef.current;
         const result = await fetchRemote();
         if (result.kind === 'error') return fail(result.error);
+        const owner = getMapOwner();
         if (result.kind === 'empty') {
-          if (!hasContent(local)) return setStatus('synced');
           // This device's map came from another account: ask before putting it in this one.
-          const owner = getMapOwner();
           if (owner && owner !== user) {
             setConflict({ doc: createBlankMap(), version: 0, updatedAt: '' });
             setStatus('conflict');
             return;
           }
+          if (!hasContent(local)) return setStatus('synced');
           await push(user, local, 0);
           return;
         }
         const { stored } = result;
-        const state = getSyncState(user);
-        if (state?.version === stored.version || hashDoc(stored.doc) === hashDoc(local)) {
-          if (hashDoc(stored.doc) === hashDoc(local)) remember(user, stored);
-          else setStatus('synced');
-          return;
-        }
-        if (!isDirty(user, local)) {
-          replaceDoc(stored.doc);
-          remember(user, stored);
-          return;
+        if (hashDoc(stored.doc) === hashDoc(local)) return remember(user, stored);
+        if (!owner || owner === user) {
+          if (getSyncState(user)?.version === stored.version) return setStatus('synced');
+          if (!isDirty(user, local)) {
+            replaceDoc(stored.doc);
+            return remember(user, stored);
+          }
         }
         setConflict(stored);
         setStatus('conflict');
@@ -166,7 +166,7 @@ export function useSync({ doc, ready, isExample, replaceDoc }: UseSyncArgs) {
       if (busy.current || conflictRef.current || !isDirty(userId, docRef.current)) return;
       // A map from another account waits for the pull to ask first.
       const owner = getMapOwner();
-      if (owner && owner !== userId && !getSyncState(userId)) return;
+      if (owner && owner !== userId) return;
       busy.current = true;
       setStatus('syncing');
       void push(userId, docRef.current, getSyncState(userId)?.version ?? 0).finally(() => {
@@ -184,6 +184,20 @@ export function useSync({ doc, ready, isExample, replaceDoc }: UseSyncArgs) {
     setSyncedAt(null);
     setStatus('off');
   }, []);
+
+  /**
+   * Deletes the account, its map and history from the server, then signs out here.
+   * The local copy still needs permission before syncing to another account.
+   */
+  const deleteAccount = useCallback(async (): Promise<string | null> => {
+    if (!userId) return null;
+    const result = await deleteAccountRemote();
+    if (isSyncError(result)) return result.message;
+    setSyncState(userId, null);
+    if (!getMapOwner() && hasContent(docRef.current)) setMapOwner(userId);
+    await signOut();
+    return null;
+  }, [signOut, userId]);
 
   /** Settles a conflict: take the server copy, or send this one over it. */
   const resolve = useCallback(
@@ -215,6 +229,7 @@ export function useSync({ doc, ready, isExample, replaceDoc }: UseSyncArgs) {
     conflict,
     syncedAt,
     signOut,
+    deleteAccount,
     resolve,
     refresh,
   };

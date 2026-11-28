@@ -1,17 +1,25 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import type { MapDoc } from '../../map/types';
-import { closeDb, getDb } from '../../server/db';
-import { readHistory, readSnapshot, readStoredMap, restoreSnapshot, writeStoredMap } from './store';
+import { restoreMarker } from '../../server/account-deletions';
+import { closeDb, finishPendingRestore, getDb } from '../../server/db';
+import { deleteAccount, readHistory, readSnapshot, readStoredMap, restoreSnapshot, writeStoredMap } from './store';
 
 let dir = '';
 before(async () => {
   dir = await mkdtemp(join(tmpdir(), 'stilltrue-store-'));
   process.env.STILLTRUE_DATA_DIR = dir;
+  // Stand-ins for the tables Better Auth makes.
+  getDb().exec(`
+    CREATE TABLE "user" (id TEXT PRIMARY KEY, email TEXT);
+    CREATE TABLE "session" (id TEXT PRIMARY KEY, "userId" TEXT);
+    CREATE TABLE "account" (id TEXT PRIMARY KEY, "userId" TEXT);
+    CREATE TABLE "passkey" (id TEXT PRIMARY KEY, "userId" TEXT);
+  `);
 });
 after(async () => {
   closeDb();
@@ -25,8 +33,12 @@ const map = (title: string, texts: string[]): MapDoc => ({
   links: [],
 });
 
+const addUser = (id: string, email = `${id}@example.com`) =>
+  getDb().prepare('INSERT INTO "user" (id, email) VALUES (?, ?)').run(id, email);
+
 test('versions, app sessions, assistant changes and restores all land in the history', async () => {
   const me = 'user-a';
+  addUser(me);
   assert.equal((await writeStoredMap(me, map('A', ['one']), 0, { source: 'app' })).ok, true);
   // A stale write is refused.
   assert.equal((await writeStoredMap(me, map('A', ['stale']), 0, { source: 'app' })).ok, false);
@@ -55,20 +67,21 @@ test('versions, app sessions, assistant changes and restores all land in the his
 });
 
 test('each account has its own map', async () => {
+  addUser('user-b');
+  addUser('user-c');
   await writeStoredMap('user-b', map('B', ['bee']), 0, { source: 'app' });
   assert.equal((await readStoredMap('user-b'))!.doc.title, 'B');
   assert.equal(await readStoredMap('user-c'), null);
   assert.equal((await readHistory('user-c')).length, 0);
 });
 
-test('the owner inherits the map from before accounts, once', async () => {
+test('the owner inherits the legacy map once and deletion clears its files after an owner email change', async () => {
   // The pre-accounts files: map.json and history/.
   await writeFile(join(dir, 'map.json'), JSON.stringify({ doc: map('Old', ['legacy']), version: 7, updatedAt: '2026-11-20T00:00:00.000Z' }));
   await mkdir(join(dir, 'history'));
   await writeFile(join(dir, 'history', 'index.json'), JSON.stringify([{ seq: 1, version: 7, at: '2026-11-20T00:00:00.000Z', source: 'app', summary: ['x'], cards: 1 }]));
   await writeFile(join(dir, 'history', '1.json'), JSON.stringify(map('Old', ['legacy'])));
-  // An owner account (the accounts table is normally made by Better Auth).
-  getDb().exec("CREATE TABLE IF NOT EXISTS user (id TEXT PRIMARY KEY, email TEXT); INSERT INTO user VALUES ('owner', 'Me@Example.com');");
+  addUser('owner', 'Me@Example.com');
   process.env.STILLTRUE_OWNER_EMAIL = 'me@example.com';
 
   const stored = await readStoredMap('owner');
@@ -79,5 +92,76 @@ test('the owner inherits the map from before accounts, once', async () => {
   assert.equal(existsSync(join(dir, 'map.imported.json')), true);
   // Someone else never gets it.
   assert.equal(await readStoredMap('user-d'), null);
+
+  addUser('next-owner');
+  process.env.STILLTRUE_OWNER_EMAIL = 'next-owner@example.com';
+  deleteAccount('next-owner');
+  assert.ok(existsSync(join(dir, 'map.imported.json')));
+  assert.ok(existsSync(join(dir, 'history.imported')));
+  deleteAccount('owner');
+  assert.equal(existsSync(join(dir, 'map.imported.json')), false);
+  assert.equal(existsSync(join(dir, 'history.imported')), false);
   delete process.env.STILLTRUE_OWNER_EMAIL;
+});
+
+test('deleting an account removes its map, history, sessions and passkeys, and nobody else’s', async () => {
+  const db = getDb();
+  for (const who of ['gone', 'stays']) {
+    addUser(who);
+    for (const table of ['session', 'account', 'passkey']) db.prepare(`INSERT INTO "${table}" (id, "userId") VALUES (?, ?)`).run(`${table}-${who}`, who);
+    await writeStoredMap(who, map(who, ['one']), 0, { source: 'app' });
+  }
+
+  deleteAccount('gone');
+
+  assert.deepEqual(await writeStoredMap('gone', map('Late edit', ['one']), 0), { ok: false, accountMissing: true });
+  assert.equal(await readStoredMap('gone'), null);
+  assert.deepEqual(await readHistory('gone'), []);
+  const count = (table: string, column: string, who: string) =>
+    (db.prepare(`SELECT count(*) AS n FROM "${table}" WHERE "${column}" = ?`).get(who) as { n: number }).n;
+  for (const table of ['session', 'account', 'passkey']) assert.equal(count(table, 'userId', 'gone'), 0);
+  assert.equal(count('user', 'id', 'gone'), 0);
+
+  assert.equal((await readStoredMap('stays'))?.doc.title, 'stays');
+  assert.equal(count('session', 'userId', 'stays'), 1);
+  assert.equal(count('user', 'id', 'stays'), 1);
+});
+
+test('restoring an old backup replays account deletions and revokes every restored session', async () => {
+  addUser('deleted-after-backup');
+  const db = getDb();
+  for (const table of ['session', 'account', 'passkey']) {
+    db.prepare(`INSERT INTO "${table}" (id, "userId") VALUES (?, ?)`).run(table, 'deleted-after-backup');
+  }
+  await writeStoredMap('deleted-after-backup', map('Before deletion', ['one']), 0);
+  const backup = join(dir, 'pre-deletion.db');
+  await db.backup(backup);
+  deleteAccount('deleted-after-backup');
+  closeDb();
+
+  await writeFile(restoreMarker(), '');
+  await copyFile(backup, join(dir, 'stilltrue.db'));
+  const log = join(dir, 'account-deletions.db');
+  await rename(log, `${log}.saved`);
+  assert.throws(() => finishPendingRestore());
+  assert.ok(existsSync(restoreMarker()));
+  await rename(`${log}.saved`, log);
+
+  finishPendingRestore();
+  assert.equal(existsSync(restoreMarker()), false);
+  assert.equal(await readStoredMap('deleted-after-backup'), null);
+  assert.deepEqual(await readHistory('deleted-after-backup'), []);
+  const restored = getDb();
+  for (const table of ['account', 'passkey']) {
+    assert.equal(restored.prepare(`SELECT id FROM "${table}" WHERE "userId" = ?`).get('deleted-after-backup'), undefined);
+  }
+  assert.equal(restored.prepare('SELECT id FROM "user" WHERE id = ?').get('deleted-after-backup'), undefined);
+  assert.deepEqual(restored.prepare('SELECT id FROM "session"').all(), []);
+  assert.equal((await readStoredMap('stays'))?.doc.title, 'stays');
+  assert.ok(restored.prepare('SELECT id FROM "passkey" WHERE "userId" = ?').get('stays'));
+
+  // Ordinary restarts keep sessions issued after recovery.
+  restored.prepare('INSERT INTO "session" (id, "userId") VALUES (?, ?)').run('new-session', 'stays');
+  closeDb();
+  assert.ok(getDb().prepare('SELECT id FROM "session" WHERE id = ?').get('new-session'));
 });

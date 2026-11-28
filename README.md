@@ -55,16 +55,41 @@ Server settings (Coolify: Environment Variables):
 | --- | --- | --- |
 | `BETTER_AUTH_SECRET` | yes | 32+ random bytes: `openssl rand -base64 32` |
 | `BETTER_AUTH_URL` | yes | The site's address, e.g. `https://stilltrue.k3olabs.com`. Passkeys are tied to it |
-| `STILLTRUE_OWNER_EMAIL` | for the move | The account that inherits the map synced before accounts, and that the old connector URL reads |
+| `STILLTRUE_OWNER_EMAIL` | for the move | The account that inherits the map synced before accounts, that the old connector URL reads, and that can download backups |
 | `SMTP_*` | yes | Sign-in codes use the same mail settings as feedback (above) |
 | `STILLTRUE_SYNC_KEY` | until OAuth | Keeps the old connector URL (`/api/mcp/<key>`) working for the owner |
 
 Everything lives in one SQLite file, `stilltrue.db`, in `/app/data`: mount a volume there (Coolify:
 Persistent Storage, Volume Mount). Better Auth creates its tables on first use. The first time the
 owner signs in, the pre-accounts `map.json` and `history/` move into their account and are kept,
-renamed, as `map.imported.json` and `history.imported`.
+renamed, as `map.imported.json` and `history.imported`. For imports made before the app recorded
+the importing account ID, `STILLTRUE_OWNER_EMAIL` identifies the owner of those files.
 
 If the map on a device was synced with another account, signing in asks before copying it in.
+
+**Deleting an account** (Account → Delete my account…) removes the account, its map, history,
+passkeys and sessions (`DELETE /api/account`). It also removes copies left by the pre-accounts
+migration if they belong to that account. The device keeps its copy and asks before syncing it to
+another account.
+
+**Database backups.** Each day the server copies the database to `/app/data/backups/stilltrue-<date>.db`
+and keeps the last 14 (`src/lib/server/backup.ts`, started from `src/instrumentation.ts`). These
+undo a bad write or a damaged file, but share the server's disk. For a copy off the server, sign in
+as the owner and open `/api/backup`: it downloads the database as it is right now.
+
+The active volume also holds `account-deletions.db`, a log of deleted account IDs that stays outside
+the snapshots. Keep a current copy of this log separately if you plan to recover on another host.
+Use SQLite's backup command to copy the log while the app is running.
+
+To restore a snapshot:
+
+1. Stop the app. Keep the latest `account-deletions.db` in `/app/data`.
+2. Create an empty `/app/data/restore-pending` file. Replace `/app/data/stilltrue.db` with the
+   snapshot and remove `stilltrue.db-wal` and `stilltrue.db-shm`, if present.
+3. Start the app. Startup reapplies recorded deletions, clears restored sessions, and removes
+   `restore-pending`. Everyone signs in again. A pending restore requires the deletion log.
+
+The privacy page (`/privacy`) describes all of this in plain words. Update it when storage or sharing changes.
 
 ### Assistants (MCP): ChatGPT, Claude
 

@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import styles from './SiteFooter.module.css';
 
 const BOOK_URL = 'https://search.worldcat.org/title/231580325';
@@ -13,7 +14,12 @@ export function SiteFooter() {
         </a>{' '}
         by Robert Kegan &amp; Lisa Laskow Lahey. Not affiliated with Minds at Work.
       </span>
-      <span>Not a substitute for therapy or medical care.</span>
+      <span>
+        Not a substitute for therapy or medical care. ·{' '}
+        <Link className={styles.book} href="/privacy">
+          Privacy
+        </Link>
+      </span>
     </footer>
   );
 }

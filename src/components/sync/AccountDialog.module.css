@@ -79,3 +79,36 @@
   text-underline-offset: 2px;
   cursor: pointer;
 }
+
+.dangerLink {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-warn);
+  font: inherit;
+  cursor: pointer;
+}
+
+.dangerLink:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.danger {
+  background: var(--color-warn);
+}
+
+.danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-warn) 85%, var(--color-ink));
+}
+
+.deleteList {
+  margin: 0;
+  padding-left: 1.2em;
+  color: var(--color-ink);
+  font: 400 14px / 1.5 var(--font-sans);
+}
+
+.deleteList li + li {
+  margin-top: 6px;
+}

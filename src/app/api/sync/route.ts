@@ -24,5 +24,6 @@ export async function PUT(request: Request) {
   if (!body.success || !isMapDoc(body.data.doc)) return fail('invalid_request', 'That isn’t a StillTrue map.', 400);
   const result = await writeStoredMap(user.userId, body.data.doc, body.data.baseVersion, { source: 'app' });
   if (result.ok) return Response.json(result.stored);
+  if ('accountMissing' in result) return fail('unauthorized', 'This account is no longer signed in.', 401);
   return fail('conflict', 'The map changed somewhere else first.', 409, { current: result.current });
 }

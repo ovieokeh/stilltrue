@@ -165,7 +165,12 @@ function SignIn({ onClose }: { onClose: () => void }) {
           onChange={(event) => setEmail(event.target.value)}
         />
       </label>
-      <p className={styles.note}>No password. We email you a code, and you can add a passkey once you’re in.</p>
+      <p className={styles.note}>
+        No password. We email you a code, and you can add a passkey once you’re in.{' '}
+        <a className={styles.inlineLink} href="/privacy" target="_blank" rel="noopener">
+          How we keep your map
+        </a>
+      </p>
       {errorLine}
     </Dialog>
   );
@@ -174,13 +179,16 @@ function SignIn({ onClose }: { onClose: () => void }) {
 function SignedIn({ sync, coachNotes, onSaveCoachNotes, onClose }: AccountDialogProps) {
   const [notes, setNotes] = useState(coachNotes);
   const [passkeyNote, setPasskeyNote] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const notesChanged = notes.trim() !== coachNotes.trim();
+
+  if (confirmDelete) return <DeleteAccount sync={sync} onBack={() => setConfirmDelete(false)} onClose={onClose} />;
 
   const addPasskey = async () => {
     setPasskeyNote(null);
     const result = await authClient.passkey.addPasskey({ name: 'StillTrue' });
     setPasskeyNote(
-      result?.error ? (result.error.message ?? 'The passkey wasn’t added.') : 'Passkey added. Next time, sign in with it instead of an email link.',
+      result?.error ? (result.error.message ?? 'The passkey wasn’t added.') : 'Passkey added. Next time, sign in with it instead of an emailed code.',
     );
   };
 
@@ -267,7 +275,65 @@ function SignedIn({ sync, coachNotes, onSaveCoachNotes, onClose }: AccountDialog
         </div>
       </div>
 
-      <p className={styles.note}>Connecting ChatGPT or Claude by signing in is coming next.</p>
+      <p className={styles.note}>
+        <a className={styles.inlineLink} href="/privacy" target="_blank" rel="noopener">
+          Privacy
+        </a>
+        {' · '}
+        <button type="button" className={styles.dangerLink} onClick={() => setConfirmDelete(true)}>
+          Delete my account…
+        </button>
+      </p>
+    </Dialog>
+  );
+}
+
+/** The confirmation step: says exactly what goes and what stays, then deletes. */
+function DeleteAccount({ sync, onBack, onClose }: { sync: SyncApi; onBack: () => void; onClose: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const remove = async () => {
+    setBusy(true);
+    setError(null);
+    const failure = await sync.deleteAccount();
+    setBusy(false);
+    if (failure) setError(failure);
+    else onClose();
+  };
+
+  return (
+    <Dialog
+      key="delete"
+      title="Delete your account?"
+      subtitle={sync.user?.email}
+      icon={<LinkedCardsIcon size={20} />}
+      onSubmit={() => void remove()}
+      onClose={onClose}
+      footer={
+        <>
+          <button type="button" className={dialogStyles.quiet} onClick={onBack} disabled={busy}>
+            Cancel
+          </button>
+          <span className={dialogStyles.grow} />
+          <button type="submit" className={`${dialogStyles.primary} ${styles.danger}`} disabled={busy}>
+            {busy ? 'Deleting…' : 'Delete account'}
+          </button>
+        </>
+      }
+    >
+      <ul className={styles.deleteList}>
+        <li>Your account, synced map, its whole history and your passkeys are removed from the server now.</li>
+        <li>Assistants connected to your map lose access.</li>
+        <li>Copies in the nightly backups are gone within 14 days.</li>
+        <li>The map on this device stays, so you can export it first or keep using it signed out.</li>
+      </ul>
+      <p className={styles.note}>This can’t be undone.</p>
+      {error ? (
+        <p className={styles.error} role="alert">
+          {error}
+        </p>
+      ) : null}
     </Dialog>
   );
 }

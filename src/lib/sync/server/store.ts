@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { diffMaps } from '@/lib/map/diff';
 import { cleanMap, isMapDoc } from '@/lib/map/storage';
 import type { MapDoc } from '@/lib/map/types';
+import { purgeAccount, recordAccountDeletion } from '@/lib/server/account-deletions';
 import { getDb } from '@/lib/server/db';
 import { dataDir } from '@/lib/server/paths';
 
@@ -39,7 +40,10 @@ export interface HistoryEntry {
 /** App edits within this long of the last app entry merge into it. */
 const SESSION_MS = 10 * 60 * 1000;
 
-export type WriteResult = { ok: true; stored: StoredMap } | { ok: false; current: StoredMap | null };
+export type WriteResult =
+  | { ok: true; stored: StoredMap }
+  | { ok: false; current: StoredMap | null }
+  | { ok: false; accountMissing: true };
 
 interface MapRow {
   doc: string;
@@ -140,6 +144,7 @@ export async function writeStoredMap(
 ): Promise<WriteResult> {
   const db = getDb();
   return db.transaction((): WriteResult => {
+    if (!db.prepare('SELECT 1 FROM "user" WHERE id = ?').get(userId)) return { ok: false, accountMissing: true };
     const current = readRow(userId);
     if ((current?.version ?? 0) !== baseVersion) return { ok: false, current };
     const stored: StoredMap = { doc: cleanMap(doc), version: baseVersion + 1, updatedAt: new Date().toISOString() };
@@ -149,7 +154,7 @@ export async function writeStoredMap(
     ).run(userId, JSON.stringify(stored.doc), stored.version, stored.updatedAt);
     recordHistory(userId, current, stored, meta.source, meta.summary);
     return { ok: true, stored };
-  })();
+  }).immediate();
 }
 
 /** Puts an earlier version back as the newest one. Nothing is lost: the restore is itself a version. */
@@ -165,12 +170,21 @@ export async function restoreSnapshot(userId: string, seq: number): Promise<Writ
   });
 }
 
+/** Records the deletion before purging the live account so recovery can finish an interrupted deletion. */
+export function deleteAccount(userId: string) {
+  const db = getDb();
+  db.transaction(() => {
+    if (!db.prepare('SELECT 1 FROM "user" WHERE id = ?').get(userId)) return;
+    const legacyOwner = db.prepare('SELECT user_id FROM legacy_map_owner WHERE slot = 1').get() as { user_id: string } | undefined;
+    // Imports made before ownership was recorded belong to the configured owner.
+    const deletion = recordAccountDeletion(userId, (legacyOwner?.user_id ?? ownerUserId()) === userId);
+    purgeAccount(db, deletion);
+  }).immediate();
+}
+
 // ——— The owner, and the old single-key setup ———
 
-/**
- * STILLTRUE_OWNER_EMAIL names the account that inherits the map synced before accounts existed,
- * and that the old connector URL (with STILLTRUE_SYNC_KEY) reads until assistants sign in with OAuth.
- */
+/** The account that inherits the legacy map and that the old connector URL reads. */
 export function ownerUserId(): string | null {
   const email = (process.env.STILLTRUE_OWNER_EMAIL ?? '').trim().toLowerCase();
   if (!email) return null;
@@ -196,7 +210,9 @@ function importLegacy(userId: string) {
     const indexFile = join(historyDir, 'index.json');
     const index = existsSync(indexFile) ? (JSON.parse(readFileSync(indexFile, 'utf8')) as HistoryEntry[]) : [];
     const db = getDb();
-    db.transaction(() => {
+    const imported = db.transaction(() => {
+      if (!isOwner(userId)) return false;
+      db.prepare('INSERT OR IGNORE INTO legacy_map_owner (slot, user_id) VALUES (1, ?)').run(userId);
       db.prepare('INSERT OR IGNORE INTO map (user_id, doc, version, updated_at) VALUES (?, ?, ?, ?)').run(
         userId,
         JSON.stringify(doc),
@@ -211,7 +227,9 @@ function importLegacy(userId: string) {
         if (!existsSync(snapshot)) continue;
         insert.run(userId, entry.seq, entry.version, entry.at, entry.source, JSON.stringify(entry.summary), entry.cards, readFileSync(snapshot, 'utf8'));
       }
-    })();
+      return true;
+    }).immediate();
+    if (!imported) return;
     // Keep the old files, renamed, in case anything needs checking.
     renameSync(file, join(dataDir(), 'map.imported.json'));
     if (existsSync(historyDir)) renameSync(historyDir, join(dataDir(), 'history.imported'));

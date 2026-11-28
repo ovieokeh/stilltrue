@@ -144,3 +144,4 @@ export const isSyncError = (value: unknown): value is SyncError =>
 export const fetchHistory = () => getJson<{ entries: HistoryEntry[] }>('/api/sync/history');
 export const fetchSnapshot = (seq: number) => getJson<{ doc: MapDoc }>(`/api/sync/history/${seq}`);
 export const restoreVersion = (seq: number) => getJson<StoredMap>('/api/sync/restore', { method: 'POST', body: JSON.stringify({ seq }) });
+export const deleteAccountRemote = () => getJson<{ deleted: true }>('/api/account', { method: 'DELETE' });
