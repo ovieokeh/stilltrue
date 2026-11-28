@@ -159,3 +159,18 @@
   min-width: 0;
   font: 400 14px / 1.4 var(--font-sans);
 }
+
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--color-ink);
+  font: 500 14px / 1.4 var(--font-sans);
+  cursor: pointer;
+}
+
+.toggle input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--color-accent);
+}

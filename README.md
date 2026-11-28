@@ -106,6 +106,15 @@ To restore a snapshot:
 
 The privacy page (`/privacy`) describes all of this in plain words. Update it when storage or sharing changes.
 
+### Email nudges
+
+Opt-in, in ⋯ → Account…: an email when a weekly check-in or a planned test is due
+(`src/lib/nudges/due.ts`, `src/lib/server/nudges.ts`). Once an hour the server checks accounts that
+turned them on and emails what has newly come due, at most once a day, between 9:00 and 20:00 in the
+time zone the browser reported. Each due item is emailed once. The emails never quote the map. Each
+one carries a link to `/nudges/off` and a one-click `List-Unsubscribe` header (`POST /api/nudges/off`),
+signed with `BETTER_AUTH_SECRET`. Needs the SMTP settings; without them the job doesn't start.
+
 ### Assistants (MCP): ChatGPT, Claude
 
 StillTrue is an MCP server, so an assistant can read the map, edit it (cards, links, title) and save

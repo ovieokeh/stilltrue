@@ -12,7 +12,13 @@ export function mailConfigured(): boolean {
   return Boolean(env.SMTP_HOST && env.SMTP_USER && env.SMTP_PASS);
 }
 
-export async function sendMail(message: { to: string; subject: string; text: string; replyTo?: string }): Promise<void> {
+export async function sendMail(message: {
+  to: string;
+  subject: string;
+  text: string;
+  replyTo?: string;
+  headers?: Record<string, string>;
+}): Promise<void> {
   const env = process.env;
   const port = Number(env.SMTP_PORT) || 587;
   const transport = nodemailer.createTransport({

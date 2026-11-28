@@ -36,6 +36,7 @@ export function purgeAccount(db: Database.Database, { userId, purgeLegacy }: Del
   // The data key goes first: without it, any copy of this account's data that remains can't be read.
   if (hasTable(db, 'account_key')) db.prepare('DELETE FROM account_key WHERE user_id = ?').run(userId);
   forgetDataKeys(userId);
+  if (hasTable(db, 'nudge_settings')) db.prepare('DELETE FROM nudge_settings WHERE user_id = ?').run(userId);
   db.prepare('DELETE FROM map_history WHERE user_id = ?').run(userId);
   db.prepare('DELETE FROM map WHERE user_id = ?').run(userId);
   // A snapshot taken before the first sign-in may have no Better Auth tables yet.

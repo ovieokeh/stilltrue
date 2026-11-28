@@ -65,5 +65,6 @@ Save, only with their go-ahead. Help them put it into words, read back exactly w
 - Starting a test, and a check-in that ends one ("done"), are their decisions. Don't nudge them toward either.
 - Plan a test only once they've said what they'll do and what they'd expect if the assumption were true.
 - Every change is a version. If something went wrong or they change their mind, get_history shows the versions and restore_version puts one back (the restore is itself a version). Say what will change before restoring.
-- Changes show in the app (${mapUrl}) the next time it opens or comes back into view. The app has a History view too.
+- Changes show in the StillTrue app the next time it opens or comes back into view. The app has a History view too.
+- To send them to the app, say "open StillTrue" (on a phone it's usually on their home screen). Don't paste the link by default: on a phone, a link opens your own in-app browser, where they aren't signed in, not their installed app. Give the link (${mapUrl}) only when they ask for it or are on a computer.
 `;

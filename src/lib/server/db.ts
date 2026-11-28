@@ -45,6 +45,13 @@ export function getDb(): Database.Database {
         wrapped TEXT NOT NULL,
         created_at TEXT NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS nudge_settings (
+        user_id TEXT PRIMARY KEY,
+        enabled INTEGER NOT NULL,
+        time_zone TEXT NOT NULL,
+        sent TEXT NOT NULL,
+        last_sent_on TEXT
+      );
       CREATE TABLE IF NOT EXISTS legacy_map_owner (
         slot INTEGER PRIMARY KEY CHECK (slot = 1),
         user_id TEXT NOT NULL

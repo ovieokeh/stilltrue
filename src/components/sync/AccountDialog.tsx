@@ -8,6 +8,7 @@ import { MAX_COACH_NOTES } from '@/lib/map/storage';
 import type { SyncApi } from '@/lib/sync/useSync';
 import styles from './AccountDialog.module.css';
 import { AssistantsSection } from './AssistantsSection';
+import { NudgesSection } from './NudgesSection';
 
 const ago = (iso: string | null) => {
   if (!iso) return 'not yet';
@@ -287,6 +288,8 @@ function SignedIn({ sync, coachNotes, onSaveCoachNotes, onClose }: AccountDialog
           </button>
         </div>
       </div>
+
+      <NudgesSection email={sync.user?.email ?? 'your email'} />
 
       <AssistantsSection />
 

@@ -74,6 +74,13 @@ export default function PrivacyPage() {
           with what it reads is governed by that assistant’s own privacy terms.
         </p>
 
+        <h2>Reminder emails</h2>
+        <p>
+          If you turn them on in <b>Account</b>, we email you when a check-in or a planned test is due, at most once a
+          day. To do that we keep your time zone. The emails say what’s due, never what’s on your map. Every email has
+          a link to turn them off.
+        </p>
+
         <h2>Feedback</h2>
         <p>Messages you send with the feedback form come to us by email, with the email address you give.</p>
 
