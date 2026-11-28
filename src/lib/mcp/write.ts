@@ -7,6 +7,8 @@ import { isTest, openTests, runFor } from '../test/logic';
 import type { TestRun } from '../test/types';
 import { labels, type ToolDef } from './tools';
 
+const quote = (value: string) => `“${value.length > 60 ? `${value.slice(0, 59)}…` : value.trim()}”`;
+
 /**
  * StillTrue's write tools: the test loop, saved from a conversation.
  * Each turns its arguments into the same map action the app would make (see test/actions.ts).
@@ -152,7 +154,8 @@ export function planWrite(name: string, args: Record<string, unknown>, doc: MapD
     (c) => c.col === LAST_COLUMN && (label.get(c.id) === wanted.toUpperCase() || c.id === wanted),
   );
   if (!card) return { error: `No big assumption called ${wanted}. Labels are in get_map (A1, A2, …).` };
-  const tag = label.get(card.id)!;
+  // The label with the card's words, so the assistant can name it in plain words when it replies.
+  const tag = `${label.get(card.id)!} ${quote(card.text)}`;
   const run = runFor(doc, card.id);
 
   if (name === 'start_test') {

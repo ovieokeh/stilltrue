@@ -144,7 +144,7 @@ test('write tools save moments, results and check-ins through the app’s reduce
     outcome: 'better',
     rating: 65,
   });
-  assert.match(result.text, /Recorded the result for A1: better, now at 65/);
+  assert.match(result.text, /Recorded the result for A1 “If the work isn’t excellent, I’m a failed leader\.”: better, now at 65/);
 
   const checkIn = await call(store, 'check_in', { assumption: 'A1', rating: 60, next: 'done' });
   assert.equal(checkIn.isError, false);

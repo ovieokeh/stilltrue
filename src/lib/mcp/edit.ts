@@ -154,7 +154,7 @@ export function planEdit(name: string, args: Record<string, unknown>, doc: MapDo
       if (!target) return missing(input.card);
       return {
         action: { type: 'setText', id: target.id, text: input.text as string },
-        saved: `Edited ${label.get(target.id)}: ${quote(input.text as string)}.`,
+        saved: `Edited ${label.get(target.id)}, now ${quote(input.text as string)}.`,
       };
     }
     case 'remove_card': {
@@ -176,7 +176,7 @@ export function planEdit(name: string, args: Record<string, unknown>, doc: MapDo
       if (!canLink(doc, from.id, to.id)) return { error: 'Those two are already linked.' };
       return {
         action: { type: 'addLink', id: createId(), from: from.id, to: to.id },
-        saved: `Linked ${label.get(from.id)} → ${label.get(to.id)}.`,
+        saved: `Linked ${label.get(from.id)} ${quote(from.text)} → ${label.get(to.id)} ${quote(to.text)}.`,
       };
     }
     case 'unlink_cards': {
@@ -184,7 +184,7 @@ export function planEdit(name: string, args: Record<string, unknown>, doc: MapDo
       const to = find(input.to);
       const link = from && to ? doc.links.find((l) => l.from === from.id && l.to === to.id) : undefined;
       if (!link) return { error: `${String(input.from)} and ${String(input.to)} aren’t linked.` };
-      return { action: { type: 'removeLink', id: link.id }, saved: `Unlinked ${label.get(from!.id)} → ${label.get(to!.id)}.` };
+      return { action: { type: 'removeLink', id: link.id }, saved: `Unlinked ${label.get(from!.id)} ${quote(from!.text)} → ${label.get(to!.id)} ${quote(to!.text)}.` };
     }
     case 'set_coaching_notes': {
       const notes = input.notes as string;

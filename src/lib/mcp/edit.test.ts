@@ -57,10 +57,10 @@ test('edit, link, unlink and rename change only what they say', async () => {
   const { state, store } = memoryStore(doc);
   assert.match((await call(store, 'edit_card', { card: 'i1', text: 'I redo people’s work at night.' })).text, /Edited I1/);
   assert.equal(state.doc.cards.find((c) => c.id === 'i')!.text, 'I redo people’s work at night.');
-  assert.match((await call(store, 'link_cards', { from: 'I1', to: 'W1' })).text, /Linked I1 → W1/);
+  assert.match((await call(store, 'link_cards', { from: 'I1', to: 'W1' })).text, /Linked I1 “I redo people’s work at night\.” → W1 “It will be poor\.”/);
   assert.match((await call(store, 'link_cards', { from: 'I1', to: 'W1' })).text, /already linked/);
   assert.match((await call(store, 'link_cards', { from: 'G1', to: 'W1' })).text, /one lane to the right/);
-  assert.match((await call(store, 'unlink_cards', { from: 'G1', to: 'I1' })).text, /Unlinked G1 → I1/);
+  assert.match((await call(store, 'unlink_cards', { from: 'G1', to: 'I1' })).text, /Unlinked G1 “Delegate more\.” → I1/);
   assert.match((await call(store, 'rename_map', { title: 'Letting go' })).text, /Renamed the map/);
   assert.equal(state.doc.title, 'Letting go');
 });
