@@ -1,4 +1,3 @@
-import { createHash, timingSafeEqual } from 'node:crypto';
 import { existsSync, readFileSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
 import { diffMaps } from '@/lib/map/diff';
@@ -182,9 +181,9 @@ export function deleteAccount(userId: string) {
   }).immediate();
 }
 
-// ——— The owner, and the old single-key setup ———
+// ——— The owner, and the map from before accounts ———
 
-/** The account that inherits the legacy map and that the old connector URL reads. */
+/** The account that inherits the map synced before accounts existed (STILLTRUE_OWNER_EMAIL). */
 export function ownerUserId(): string | null {
   const email = (process.env.STILLTRUE_OWNER_EMAIL ?? '').trim().toLowerCase();
   if (!email) return null;
@@ -237,15 +236,4 @@ function importLegacy(userId: string) {
   } catch (error) {
     console.error('[sync] couldn’t move the pre-accounts map:', error);
   }
-}
-
-export const syncKeyEnabled = () => (process.env.STILLTRUE_SYNC_KEY ?? '').trim().length >= 24;
-
-/** For the old connector URL: compares in constant time, so the key can't be guessed one character at a time. */
-export function keyMatches(given: string | null | undefined): boolean {
-  const expected = (process.env.STILLTRUE_SYNC_KEY ?? '').trim();
-  if (!syncKeyEnabled() || !given) return false;
-  const a = createHash('sha256').update(given.trim()).digest();
-  const b = createHash('sha256').update(expected).digest();
-  return timingSafeEqual(a, b);
 }

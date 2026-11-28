@@ -55,9 +55,8 @@ Server settings (Coolify: Environment Variables):
 | --- | --- | --- |
 | `BETTER_AUTH_SECRET` | yes | 32+ random bytes: `openssl rand -base64 32` |
 | `BETTER_AUTH_URL` | yes | The site's address, e.g. `https://stilltrue.k3olabs.com`. Passkeys are tied to it |
-| `STILLTRUE_OWNER_EMAIL` | for the move | The account that inherits the map synced before accounts, that the old connector URL reads, and that can download backups |
+| `STILLTRUE_OWNER_EMAIL` | yes | The account that inherits the map synced before accounts, and that can download backups |
 | `SMTP_*` | yes | Sign-in codes use the same mail settings as feedback (above) |
-| `STILLTRUE_SYNC_KEY` | until OAuth | Keeps the old connector URL (`/api/mcp/<key>`) working for the owner |
 
 Everything lives in one SQLite file, `stilltrue.db`, in `/app/data`: mount a volume there (Coolify:
 Persistent Storage, Volume Mount). Better Auth creates its tables on first use. The first time the
@@ -115,9 +114,6 @@ How it works (Better Auth plugins, `src/lib/auth/server.ts`):
   once. Without a token it answers 401 with a `WWW-Authenticate` pointer to the discovery document.
 - Deleting an account removes its connections and tokens. Restoring a backup clears every
   connection, so assistants connect again.
-
-The old secret URL `/api/mcp/<STILLTRUE_SYNC_KEY>` still reads the owner's map. Once the owner has
-reconnected through OAuth, remove `STILLTRUE_SYNC_KEY` and it answers 404.
 
 - `GET`/`PUT /api/sync`: the signed-in account's map (the session cookie says whose). A write must
   name the version it builds on, or it gets a 409 with the newer copy.
