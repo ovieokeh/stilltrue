@@ -24,8 +24,9 @@ export default function PrivacyPage() {
 
         <h2>Without an account</h2>
         <p>
-          Your map stays in this browser, on this device. Nothing is sent to the server, except when you ask for an AI
-          review (below). Clearing your browser’s site data deletes it.
+          Your signed-out map stays in this browser unless you choose to copy it into an account or ask for AI help.
+          Use <b>Clear data on this device</b> in the map menu to sign out and clear StillTrue maps, reviews, and AI
+          settings saved in this browser.
         </p>
 
         <h2>With an account</h2>
@@ -95,7 +96,8 @@ export default function PrivacyPage() {
         <p>
           Signed in, open <b>Account</b> and choose <b>Delete my account</b>. That removes your account, your map and
           its whole history from the live server. Copies in the nightly backups age out within 14 days. We keep the
-          deleted account’s internal ID so restoring a backup can’t bring the account back.
+          deleted account’s internal ID so restoring a backup can’t bring the account back. The account’s workspace is
+          cleared in this browser. Downloaded map files and copies in other browsers are separate.
         </p>
 
         <h2>Questions</h2>

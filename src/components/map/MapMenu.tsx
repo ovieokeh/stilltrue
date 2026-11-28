@@ -17,6 +17,7 @@ import { downloadMap } from '@/lib/map/download';
 import { backupHint, lastBackup } from '@/lib/map/safekeeping';
 import { parseMapFile } from '@/lib/map/storage';
 import type { MapDoc } from '@/lib/map/types';
+import { useWorkspace } from '@/lib/workspace/context';
 
 interface MapMenuProps {
   doc: MapDoc;
@@ -24,6 +25,7 @@ interface MapMenuProps {
   onOpenAiSettings: () => void;
   /** Signing in to sync, or the account when signed in. */
   onOpenAccount: () => void;
+  onClearDevice: () => void;
   signedIn: boolean;
   /** e.g. "Synced", "Needs a choice"; empty when signed out. */
   syncHint: string;
@@ -35,10 +37,11 @@ interface MapMenuProps {
  * Export or import the map, AI settings, sending feedback, and installing the app.
  * Export shows when the map was last backed up. Install is hidden inside the installed app.
  */
-export function MapMenu({ doc, onImport, onOpenAiSettings, onOpenAccount, signedIn, syncHint, onOpenHistory }: MapMenuProps) {
+export function MapMenu({ doc, onImport, onOpenAiSettings, onOpenAccount, onClearDevice, signedIn, syncHint, onOpenHistory }: MapMenuProps) {
+  const { workspace, isCurrent } = useWorkspace();
   const fileInput = useRef<HTMLInputElement>(null);
   // Read on mount and after each export; other tabs exporting is rare enough to ignore.
-  const [backedUp, setBackedUp] = useState(lastBackup);
+  const [backedUp, setBackedUp] = useState(() => lastBackup(workspace));
   const [installHelp, setInstallHelp] = useState<InstallPlatform | null>(null);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   // Re-check after the browser installs the app (the prompt is used up, display mode may change).
@@ -46,6 +49,7 @@ export function MapMenu({ doc, onImport, onOpenAiSettings, onOpenAccount, signed
 
   const importFile = async (file: File) => {
     const imported = parseMapFile(await file.text());
+    if (!isCurrent()) return;
     if (!imported) {
       window.alert('That file isn’t a StillTrue export.');
       return;
@@ -64,8 +68,9 @@ export function MapMenu({ doc, onImport, onOpenAiSettings, onOpenAccount, signed
       icon: <DownloadIcon />,
       hint: backupHint(backedUp),
       onSelect: () => {
-        downloadMap(doc);
-        setBackedUp(lastBackup());
+        if (!isCurrent()) return;
+        downloadMap(workspace, doc);
+        setBackedUp(lastBackup(workspace));
       },
     },
     { label: 'Import from JSON…', icon: <UploadIcon />, onSelect: () => fileInput.current?.click() },
@@ -77,6 +82,7 @@ export function MapMenu({ doc, onImport, onOpenAiSettings, onOpenAccount, signed
       onSelect: onOpenAccount,
     },
     ...(onOpenHistory ? [{ label: 'History…', icon: <HistoryIcon />, onSelect: onOpenHistory }] : []),
+    { label: 'Clear data on this device…', danger: true, onSelect: onClearDevice },
     { label: 'Send feedback…', icon: <MessageIcon />, divided: true, onSelect: () => setFeedbackOpen(true) },
   ];
   if (!installed) {

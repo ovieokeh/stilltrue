@@ -6,16 +6,16 @@ import { COLUMNS } from '../map/columns';
 import type { HistoryListener, MapDispatch } from '../map/useMapDoc';
 import type { MapAction } from '../map/reducer';
 import type { MapDoc } from '../map/types';
+import { useWorkspace } from '../workspace/context';
+import { readWorkspaceItem, writeWorkspaceItem, type Workspace } from '../workspace/storage';
 import { loadAiSettings } from './settings';
 import { MAX_PAST_REVIEWS, type PastReview, type RefineErrorInfo, type RefineResult, type Review, type ReviewStatus } from './types';
 
-const STORAGE_KEY = 'immunity-map:review:v1';
-
 export type RefineStatus = 'idle' | 'running' | 'error';
 
-function loadStored(): RefineResult | null {
+function loadStored(workspace: Workspace): RefineResult | null {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = readWorkspaceItem(workspace, 'review');
     if (!raw) return null;
     const result = JSON.parse(raw) as RefineResult;
     // Reviews saved before statuses existed are open.
@@ -25,17 +25,8 @@ function loadStored(): RefineResult | null {
   }
 }
 
-function store(result: RefineResult | null): void {
-  try {
-    if (result) localStorage.setItem(STORAGE_KEY, JSON.stringify(result));
-    else localStorage.removeItem(STORAGE_KEY);
-  } catch {
-    // Storage unavailable; reviews last for this visit only.
-  }
-}
-
 /** An open suggestion still makes sense if everything it points at exists and isn't already done. */
-function isCurrent(review: Review, doc: MapDoc): boolean {
+function reviewMatchesDoc(review: Review, doc: MapDoc): boolean {
   const has = (id: string) => doc.cards.some((card) => card.id === id);
   if (review.cardId && !has(review.cardId)) return false;
   if (review.link) {
@@ -89,6 +80,7 @@ interface Options {
  * undoing it reopens the suggestion (see `onHistory`).
  */
 export function useRefine(doc: MapDoc, dispatch: MapDispatch, { ready, persist }: Options) {
+  const { workspace, request: workspaceRequest, isCurrent } = useWorkspace();
   const [result, setResult] = useState<RefineResult | null>(null);
   const [status, setStatus] = useState<RefineStatus>('idle');
   const [error, setError] = useState<RefineErrorInfo | null>(null);
@@ -97,19 +89,19 @@ export function useRefine(doc: MapDoc, dispatch: MapDispatch, { ready, persist }
 
   useEffect(() => {
     if (!ready || !persist) return;
-    setResult(loadStored());
+    setResult(loadStored(workspace));
     setLoaded(true);
-  }, [ready, persist]);
+  }, [ready, persist, workspace]);
 
   // Save only after loading, so the initial empty state never overwrites saved suggestions.
   useEffect(() => {
-    if (loaded && persist) store(result);
-  }, [loaded, persist, result]);
+    if (loaded && persist && isCurrent()) writeWorkspaceItem(workspace, 'review', result ? JSON.stringify(result) : null);
+  }, [isCurrent, loaded, persist, result, workspace]);
 
   useEffect(() => () => request.current?.abort(), []);
 
   const all = useMemo(() => result?.reviews ?? [], [result]);
-  const open = useMemo(() => all.filter((r) => r.status === 'open' && isCurrent(r, doc)), [all, doc]);
+  const open = useMemo(() => all.filter((r) => r.status === 'open' && reviewMatchesDoc(r, doc)), [all, doc]);
   const applied = useMemo(() => all.filter((r) => r.status === 'applied').sort(byRecent), [all]);
   const dismissed = useMemo(() => all.filter((r) => r.status === 'dismissed').sort(byRecent), [all]);
 
@@ -126,15 +118,16 @@ export function useRefine(doc: MapDoc, dispatch: MapDispatch, { ready, persist }
   }, []);
 
   const run = useCallback(async () => {
+    if (!isCurrent()) return;
     request.current?.abort();
     const controller = new AbortController();
     request.current = controller;
     setStatus('running');
     setError(null);
 
-    const settings = loadAiSettings();
+    const settings = loadAiSettings(workspace);
     try {
-      const response = await fetch('/api/refine', {
+      const response = await workspaceRequest('/api/refine', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
@@ -147,6 +140,7 @@ export function useRefine(doc: MapDoc, dispatch: MapDispatch, { ready, persist }
         signal: controller.signal,
       });
       const body: unknown = await response.json().catch(() => null);
+      if (controller.signal.aborted || request.current !== controller || !isCurrent()) return;
       if (!response.ok) {
         const info = (body as { error?: RefineErrorInfo } | null)?.error;
         setError(info ?? { code: 'provider', message: 'Refine failed.' });
@@ -158,11 +152,11 @@ export function useRefine(doc: MapDoc, dispatch: MapDispatch, { ready, persist }
       setResult((current) => ({ ...next, reviews: [...next.reviews, ...resolvedOf(current)] }));
       setStatus('idle');
     } catch {
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted || request.current !== controller || !isCurrent()) return;
       setError({ code: 'network', message: 'Couldn’t reach the app’s server. Is it still running?' });
       setStatus('error');
     }
-  }, [doc, result]);
+  }, [doc, isCurrent, result, workspace, workspaceRequest]);
 
   const cancel = useCallback(() => {
     request.current?.abort();

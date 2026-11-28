@@ -1,6 +1,7 @@
 import { markBackedUp } from './safekeeping';
 import { mapFileName, serializeMap } from './storage';
 import type { MapDoc } from './types';
+import type { Workspace } from '../workspace/storage';
 
 /** Saves text to the user's computer as a file. Browser only. */
 export function downloadText(fileName: string, text: string, type: string): void {
@@ -16,7 +17,7 @@ export function downloadText(fileName: string, text: string, type: string): void
 }
 
 /** Saves the map to the user's computer as a JSON file, and remembers it as the latest backup. */
-export function downloadMap(doc: MapDoc): void {
+export function downloadMap(workspace: Workspace, doc: MapDoc): void {
   downloadText(mapFileName(doc), serializeMap(doc), 'application/json');
-  markBackedUp();
+  markBackedUp(workspace);
 }

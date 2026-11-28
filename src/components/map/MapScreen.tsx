@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { authClient } from '@/lib/auth/client';
 import { AiSettingsDialog } from '@/components/refine/AiSettingsDialog';
 import { RefineButton } from '@/components/refine/RefineButton';
 import { ReviewPanel } from '@/components/refine/ReviewPanel';
@@ -24,6 +25,10 @@ import { boardMetrics, fitAllMetrics, fitsAllLanes, lineage, PHONE_MAX_WIDTH, wi
 import type { HistoryMeta } from '@/lib/map/history';
 import type { MapAction } from '@/lib/map/reducer';
 import { useMapDoc, type HistoryListener } from '@/lib/map/useMapDoc';
+import { hasMapContent, loadMap } from '@/lib/map/storage';
+import { WorkspaceProvider, useWorkspace } from '@/lib/workspace/context';
+import { announceBrowserSessionChange, browserSessionRevision, onBrowserSessionChange } from '@/lib/workspace/session';
+import { accountWorkspace, clearBrowserWorkspaces, LOCAL_WORKSPACE } from '@/lib/workspace/storage';
 import type { Review } from '@/lib/refine/types';
 import { useRefine } from '@/lib/refine/useRefine';
 import { ExampleBanner } from './ExampleBanner';
@@ -70,8 +75,43 @@ function toBoardPreview(review: Review): BoardPreview {
  * Also hosts Refine (button, suggestions panel, previews, AI settings) and undo/redo.
  */
 export function MapScreen() {
+  const session = authClient.useSession();
+  const { refetch } = session;
+  const revision = useSyncExternalStore(onBrowserSessionChange, browserSessionRevision, () => '');
+  const [checkedRevision, setCheckedRevision] = useState(revision);
+  const [checkedInitialSession, setCheckedInitialSession] = useState(false);
+
+  useEffect(() => {
+    if (!session.isPending) setCheckedInitialSession(true);
+  }, [session.isPending]);
+
+  useEffect(() => {
+    if (revision === checkedRevision) return;
+    let current = true;
+    void refetch().finally(() => {
+      if (current) setCheckedRevision(revision);
+    });
+    return () => { current = false; };
+  }, [checkedRevision, refetch, revision]);
+
+  if (!checkedInitialSession || revision !== checkedRevision) {
+    return <div className={styles.screen}><SiteHeader /><main className={styles.placeholder} aria-busy="true" /></div>;
+  }
+
+  const currentSession = session.error ? null : session.data;
+  const user = currentSession?.user ?? null;
+  const workspace = user ? accountWorkspace(user.id) : LOCAL_WORKSPACE;
+  return (
+    <WorkspaceProvider key={`${currentSession?.session.id ?? workspace}:${revision}`} workspace={workspace} userId={user?.id}>
+      <MapWorkspace user={user} />
+    </WorkspaceProvider>
+  );
+}
+
+function MapWorkspace({ user }: { user: { id: string; email: string } | null }) {
+  const { workspace, isCurrent } = useWorkspace();
   const historyListener = useRef<HistoryListener | null>(null);
-  const { doc, dispatch, ready, isExample, importDoc, undo, redo, undoLabel, redoLabel } = useMapDoc({
+  const { doc, dispatch, ready, isExample, importDoc, checkpoint, saveCheckpoint, undo, redo, undoLabel, redoLabel } = useMapDoc({
     onHistory: (kind, meta) => historyListener.current?.(kind, meta),
   });
   const refine = useRefine(doc, dispatch, { ready, persist: !isExample });
@@ -107,9 +147,33 @@ export function MapScreen() {
   const showToast = useCallback((message: string) => setToast({ key: Date.now(), message }), []);
 
   // Syncing to the signed-in account: across devices, with history, and for assistants (MCP). Off when signed out.
-  const sync = useSync({ doc, ready, isExample, replaceDoc: importDoc });
+  const sync = useSync({ user, doc, ready, isExample, replaceDoc: importDoc, checkpoint, saveCheckpoint });
   const [connectOpen, setConnectOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const canCopyLocal = useMemo(() => {
+    if (!connectOpen || !user || isExample) return false;
+    const local = loadMap(LOCAL_WORKSPACE)?.doc;
+    return !!local && hasMapContent(local);
+  }, [connectOpen, isExample, user]);
+
+  const copyLocal = () => {
+    if (!isCurrent()) return;
+    const local = loadMap(LOCAL_WORKSPACE)?.doc;
+    if (!local || !hasMapContent(local)) return;
+    if (window.confirm('Copy the signed-out map into this account? It will replace the map in this account. The signed-out copy stays here.')) {
+      importDoc(local);
+      setConnectOpen(false);
+    }
+  };
+
+  const clearDevice = async () => {
+    if (!window.confirm('Clear all StillTrue maps, reviews, and AI settings saved in this browser? This signs you out. Synced copies stay in their accounts.')) return;
+    if (!isCurrent()) return;
+    const error = await sync.signOut();
+    if (error) return window.alert(error);
+    announceBrowserSessionChange();
+    if (!clearBrowserWorkspaces()) window.alert('Couldn’t clear all browser data. Check your browser’s site data settings.');
+  };
   // When the map changed here and on the server, open the dialog that asks which to keep.
   useEffect(() => {
     if (sync.conflict) setConnectOpen(true);
@@ -133,13 +197,13 @@ export function MapScreen() {
 
   /** After a check-in, suggest a backup when the last one is a week old or there is none. */
   const suggestBackup = useCallback(() => {
-    if (isExample || !needsBackup(lastBackup())) return;
+    if (isExample || !needsBackup(lastBackup(workspace))) return;
     setToast({
       key: Date.now(),
       message: 'Check-in saved. Back up your map?',
-      action: { label: 'Download', run: () => downloadMap(docRef.current) },
+      action: { label: 'Download', run: () => { if (isCurrent()) downloadMap(workspace, docRef.current); } },
     });
-  }, [isExample]);
+  }, [isCurrent, isExample, workspace]);
   const hideToast = useCallback(() => setToast(null), []);
 
   // Board and phone edits go through here so deleting a card offers Undo.
@@ -316,6 +380,7 @@ export function MapScreen() {
                 onImport={importDoc}
                 onOpenAiSettings={() => setSettingsOpen(true)}
                 onOpenAccount={() => setConnectOpen(true)}
+                onClearDevice={() => void clearDevice()}
                 signedIn={!!sync.user}
                 syncHint={syncHint}
                 onOpenHistory={sync.user ? () => setHistoryOpen(true) : undefined}
@@ -324,7 +389,7 @@ export function MapScreen() {
           </>
         }
       >
-        <MapTitle value={doc.title} onChange={(title) => dispatch({ type: 'setTitle', title })} />
+        {ready ? <MapTitle value={doc.title} onChange={(title) => dispatch({ type: 'setTitle', title })} /> : null}
       </SiteHeader>
       {ready && isExample ? (
         <div className={styles.bannerSlot}>
@@ -401,6 +466,8 @@ export function MapScreen() {
           sync={sync}
           coachNotes={doc.coach?.notes ?? ''}
           onSaveCoachNotes={(notes) => dispatch({ type: 'setCoachNotes', notes }, { label: 'coaching notes' })}
+          onCopyLocal={canCopyLocal ? copyLocal : undefined}
+          onExport={() => { if (isCurrent()) downloadMap(workspace, docRef.current); }}
           onClose={() => setConnectOpen(false)}
         />
       ) : null}

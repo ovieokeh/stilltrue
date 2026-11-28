@@ -6,6 +6,7 @@ import { RefineError } from '@/lib/refine/errors';
 import { adapterFor } from '@/lib/refine/server/run';
 import { ASSIST_SCHEMAS, ASSIST_SYSTEM_PROMPT, assistPrompt, describeContext } from '@/lib/test/assist';
 import { cleanRuns } from '@/lib/test/validate';
+import { checkBoundAccount } from '@/lib/sync/server/http';
 
 const text = z.string().max(4000).optional();
 
@@ -24,6 +25,8 @@ const BodySchema = z.object({
  * Like /api/refine, the key is used for this one request and never stored or logged.
  */
 export async function POST(request: Request) {
+  const denied = await checkBoundAccount(request);
+  if (denied) return denied;
   try {
     const body = BodySchema.safeParse(await request.json().catch(() => null));
     if (!body.success || !isMapDoc(body.data.doc)) throw new RefineError('invalid_request', 'The request was malformed.');

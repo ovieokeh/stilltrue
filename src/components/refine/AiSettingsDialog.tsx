@@ -7,14 +7,15 @@ import { cx } from '@/lib/cx';
 import { PROVIDERS, providerInfo } from '@/lib/refine/catalog';
 import { loadAiSettings, saveAiSettings, type AiSettings } from '@/lib/refine/settings';
 import type { RefineErrorInfo } from '@/lib/refine/types';
+import { useWorkspace, type WorkspaceRequest } from '@/lib/workspace/context';
 import styles from './AiSettingsDialog.module.css';
 
 type KeyCheck = { state: 'idle' } | { state: 'checking' } | { state: 'ok' } | { state: 'failed'; message: string };
 
 /** Asks the local server whether these credentials work. Costs no tokens. */
-async function checkKey(provider: string, apiKey: string): Promise<KeyCheck> {
+async function checkKey(request: WorkspaceRequest, provider: string, apiKey: string): Promise<KeyCheck> {
   try {
-    const response = await fetch('/api/refine/verify', {
+    const response = await request('/api/refine/verify', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ provider, apiKey: apiKey.trim() || undefined }),
@@ -29,7 +30,8 @@ async function checkKey(provider: string, apiKey: string): Promise<KeyCheck> {
 
 /** Pick a provider and model, and enter an API key. Saved in this browser only. */
 export function AiSettingsDialog({ onClose }: { onClose: () => void }) {
-  const [settings, setSettings] = useState<AiSettings>(() => loadAiSettings());
+  const { workspace, request, isCurrent } = useWorkspace();
+  const [settings, setSettings] = useState<AiSettings>(() => loadAiSettings(workspace));
   const [showKey, setShowKey] = useState(false);
   const [keyCheck, setKeyCheck] = useState<KeyCheck>({ state: 'idle' });
   const [keyInfoOpen, setKeyInfoOpen] = useState(false);
@@ -47,7 +49,8 @@ export function AiSettingsDialog({ onClose }: { onClose: () => void }) {
       title="AI settings"
       className={styles.dialog}
       onSubmit={() => {
-        saveAiSettings({ ...settings, apiKey: settings.apiKey.trim() });
+        if (!isCurrent()) return;
+        saveAiSettings(workspace, { ...settings, apiKey: settings.apiKey.trim() });
         onClose();
       }}
       onClose={onClose}
@@ -134,7 +137,8 @@ export function AiSettingsDialog({ onClose }: { onClose: () => void }) {
             disabled={keyCheck.state === 'checking'}
             onClick={async () => {
               setKeyCheck({ state: 'checking' });
-              setKeyCheck(await checkKey(settings.provider, settings.apiKey));
+              const result = await checkKey(request, settings.provider, settings.apiKey);
+              if (isCurrent()) setKeyCheck(result);
             }}
           >
             Test key

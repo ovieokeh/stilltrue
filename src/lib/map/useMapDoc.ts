@@ -4,10 +4,9 @@ import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState }
 import { historyReducer, initialHistory, type HistoryMeta } from './history';
 import type { MapAction } from './reducer';
 import { createBlankMap, createExampleMap } from './seed';
-import { loadMap, saveMap } from './storage';
+import { loadMap, saveMap, type MapCheckpoint } from './storage';
 import type { MapDoc } from './types';
-
-const SAVE_DELAY_MS = 200;
+import { useWorkspace } from '../workspace/context';
 
 export type MapDispatch = (action: MapAction, meta?: HistoryMeta) => void;
 export type HistoryListener = (kind: 'undo' | 'redo', meta: HistoryMeta) => void;
@@ -21,12 +20,15 @@ export type HistoryListener = (kind: 'undo' | 'redo', meta: HistoryMeta) => void
  * - `onHistory` hears about each undo/redo, with the step's meta.
  */
 export function useMapDoc({ onHistory }: { onHistory?: HistoryListener } = {}) {
+  const { workspace, isCurrent } = useWorkspace();
   const [state, send] = useReducer(historyReducer, undefined, () => initialHistory(createBlankMap()));
   const [ready, setReady] = useState(false);
   const [isExample, setIsExample] = useState(false);
   const stateRef = useRef(state);
   const listenerRef = useRef(onHistory);
   const doc = state.present;
+  const lastSaved = useRef(doc);
+  const checkpoint = useRef<MapCheckpoint | null>(null);
 
   useLayoutEffect(() => {
     stateRef.current = state;
@@ -35,17 +37,30 @@ export function useMapDoc({ onHistory }: { onHistory?: HistoryListener } = {}) {
 
   useEffect(() => {
     const example = new URLSearchParams(window.location.search).has('example');
-    const initial = example ? createExampleMap() : loadMap();
+    const saved = example ? null : loadMap(workspace);
+    const initial = example ? createExampleMap() : saved?.doc;
+    checkpoint.current = saved?.checkpoint ?? null;
+    if (initial) lastSaved.current = initial;
     if (initial) send({ type: 'reset', doc: initial });
     setIsExample(example);
     setReady(true);
-  }, []);
+  }, [workspace]);
 
-  useEffect(() => {
-    if (!ready || isExample) return;
-    const timer = window.setTimeout(() => saveMap(doc), SAVE_DELAY_MS);
-    return () => window.clearTimeout(timer);
-  }, [doc, ready, isExample]);
+  useLayoutEffect(() => {
+    if (!ready || isExample || doc === lastSaved.current || !isCurrent()) return;
+    saveMap(workspace, doc, checkpoint.current);
+    lastSaved.current = doc;
+  }, [doc, ready, isExample, isCurrent, workspace]);
+
+  const saveCheckpoint = useCallback((next: MapCheckpoint, current: MapDoc) => {
+    if (!isCurrent()) return;
+    const previous = checkpoint.current;
+    checkpoint.current = next;
+    // A focus refresh of the same version must not overwrite another tab's newer local edits.
+    if (current === lastSaved.current && previous?.version === next.version && previous.hash === next.hash) return;
+    saveMap(workspace, current, next);
+    lastSaved.current = current;
+  }, [isCurrent, workspace]);
 
   const dispatch: MapDispatch = useCallback((action, meta) => {
     if (action.type === 'replace') send({ type: 'reset', doc: action.doc });
@@ -68,13 +83,14 @@ export function useMapDoc({ onHistory }: { onHistory?: HistoryListener } = {}) {
 
   const importDoc = useCallback(
     (next: MapDoc) => {
+      if (!isCurrent()) return;
       send({ type: 'reset', doc: next });
       if (isExample) {
         window.history.replaceState(null, '', '/map');
         setIsExample(false);
       }
     },
-    [isExample],
+    [isExample, isCurrent],
   );
 
   return {
@@ -83,6 +99,8 @@ export function useMapDoc({ onHistory }: { onHistory?: HistoryListener } = {}) {
     ready,
     isExample,
     importDoc,
+    checkpoint,
+    saveCheckpoint,
     undo,
     redo,
     undoLabel: state.past.at(-1)?.meta.label ?? null,

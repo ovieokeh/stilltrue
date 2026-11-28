@@ -4,20 +4,22 @@ import { useState } from 'react';
 import { Dialog, dialogStyles } from '@/components/ui/Dialog';
 import { LinkedCardsIcon } from '@/components/ui/icons';
 import { authClient } from '@/lib/auth/client';
+import { EXPECTED_ACCOUNT } from '@/lib/auth/account';
 import styles from './Connect.module.css';
 
 interface AllowAssistantProps {
   name: string;
   /** Where its sign-in returns to. Unlike the name, the assistant can't choose this freely. */
   host: string;
-  email: string | null;
+  email: string;
+  userId: string;
 }
 
 /**
  * /connect/allow: the consent step. Allowing returns the browser to the assistant with a code it
  * trades for tokens. Better Auth reads the signed request from this page's query (oauthProviderClient).
  */
-export function AllowAssistant({ name, host, email }: AllowAssistantProps) {
+export function AllowAssistant({ name, host, email, userId }: AllowAssistantProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -26,6 +28,7 @@ export function AllowAssistant({ name, host, email }: AllowAssistantProps) {
     setError(null);
     const { data, error: failure } = await authClient.$fetch<{ url?: string }>('/oauth2/consent', {
       method: 'POST',
+      headers: { [EXPECTED_ACCOUNT]: userId },
       body: { accept },
     });
     if (failure) {

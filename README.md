@@ -68,12 +68,13 @@ owner signs in, the pre-accounts `map.json` and `history/` move into their accou
 renamed, as `map.imported.json` and `history.imported`. For imports made before the app recorded
 the importing account ID, `STILLTRUE_OWNER_EMAIL` identifies the owner of those files.
 
-If the map on a device was synced with another account, signing in asks before copying it in.
+Each account has a separate browser workspace. Signing out opens the signed-out workspace.
+Use **Copy the signed-out map…** in Account to copy that map into the signed-in account after confirming.
 
 **Deleting an account** (Account → Delete my account…) removes the account, its map, history,
 passkeys and sessions (`DELETE /api/account`). It also removes copies left by the pre-accounts
-migration if they belong to that account. The device keeps its copy and asks before syncing it to
-another account.
+migration if they belong to that account. It removes the account’s workspace from this browser.
+Use **Export map** in the deletion dialog to save a local copy first.
 
 **Encryption at rest** (`src/lib/server/encryption.ts`). Each account has its own random data key.
 Its map, history snapshots and change summaries (which quote cards) are sealed with it, AES-256-GCM,
@@ -142,8 +143,10 @@ How it works (Better Auth plugins, `src/lib/auth/server.ts`):
 - Deleting an account removes its connections and tokens. Restoring a backup clears every
   connection, so assistants connect again.
 
-- `GET`/`PUT /api/sync`: the signed-in account's map (the session cookie says whose). A write must
-  name the version it builds on, or it gets a 409 with the newer copy.
+- `GET`/`PUT /api/sync`: the signed-in account’s map. Browser account and sync requests send
+  `X-StillTrue-Account` for the account shown in the tab. The server checks it against the session
+  cookie. A mismatched or missing account header returns `409 account_changed`. A map write also
+  names its base version. If the map changed, the response is `409 conflict` with the newer copy.
 - History: every write is a version with its source (app, assistant, restore) and a plain summary
   (`src/lib/map/diff.ts`). App edits within 10 minutes merge into one entry. `GET /api/sync/history`,
   `GET /api/sync/history/<n>`, and `POST /api/sync/restore` (saves the old version as a new one).
@@ -175,9 +178,14 @@ the server's Anthropic credentials.
 
 ## Saving and backups
 
-The map saves to this browser's localStorage (`immunity-map:map:v1`), per origin:
-`127.0.0.1:3101` and `localhost:3000` are separate. The ⋯ menu in the header exports the map
-as a JSON file and imports one back (with a confirmation before replacing).
+Maps, AI reviews, and AI settings save in this browser by workspace and origin.
+`127.0.0.1:3101` and `localhost:3000` are separate. On upgrade, a saved map moves to its
+recorded account workspace or to the signed-out workspace if it has no recorded owner.
+Enter an AI key again for each workspace you use. Older shared reviews and settings stay out of
+new AI requests.
+
+The ⋯ menu exports and imports maps as JSON. On a shared device, **Clear data on this device…** signs
+out and clears StillTrue workspace data from this browser. Synced maps and downloaded files are separate copies.
 
 ## Structure
 

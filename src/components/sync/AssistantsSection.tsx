@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { dialogStyles } from '@/components/ui/Dialog';
+import { useWorkspace } from '@/lib/workspace/context';
 import styles from './AccountDialog.module.css';
 
 interface Assistant {
@@ -19,16 +20,17 @@ const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 
  * Disconnecting ends access at once (the MCP route checks the connection on every request).
  */
 export function AssistantsSection() {
+  const { request, isCurrent } = useWorkspace();
   const [assistants, setAssistants] = useState<Assistant[] | null>(null);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const address = typeof window === 'undefined' ? '' : `${window.location.origin}/api/mcp`;
 
   const load = useCallback(async () => {
-    const response = await fetch('/api/account/assistants', { cache: 'no-store' }).catch(() => null);
+    const response = await request('/api/account/assistants').catch(() => null);
     const body = response?.ok ? ((await response.json()) as { assistants: Assistant[] }) : null;
-    setAssistants(body?.assistants ?? []);
-  }, []);
+    if (isCurrent()) setAssistants(body?.assistants ?? []);
+  }, [isCurrent, request]);
 
   useEffect(() => {
     void load();
@@ -42,11 +44,12 @@ export function AssistantsSection() {
 
   const disconnect = async (clientId: string) => {
     setError(null);
-    const response = await fetch('/api/account/assistants', {
+    const response = await request('/api/account/assistants', {
       method: 'DELETE',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ clientId }),
     }).catch(() => null);
+    if (!isCurrent()) return;
     if (!response?.ok) setError('That didn’t work. Try again.');
     await load();
   };

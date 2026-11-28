@@ -5,6 +5,7 @@ import { MAX_PAST_REVIEWS, PastReviewSchema } from '@/lib/refine/schema';
 import { runRefine } from '@/lib/refine/server/run';
 import type { RefineRequest } from '@/lib/refine/types';
 import { isMapDoc } from '@/lib/map/storage';
+import { checkBoundAccount } from '@/lib/sync/server/http';
 
 const BodySchema = z.object({
   provider: z.string(),
@@ -20,6 +21,8 @@ const BodySchema = z.object({
  * The key is used for this one request and never stored or logged.
  */
 export async function POST(request: Request) {
+  const denied = await checkBoundAccount(request);
+  if (denied) return denied;
   try {
     const body = BodySchema.safeParse(await request.json().catch(() => null));
     if (!body.success || !isMapDoc(body.data.doc) || !providerInfo(body.data.provider)) {

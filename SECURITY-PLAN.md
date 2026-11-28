@@ -11,7 +11,7 @@ This plan tracks the 28 November 2026 audit of `c26e99e33f9b`. At that revision,
 | Slice | Can start after | Status |
 | --- | --- | --- |
 | 1. Contain exposure | Now | Verified locally. Production inventory open. |
-| 2. Isolate browser workspaces | Slice 1 | Planned |
+| 2. Isolate browser workspaces | Slice 1 | Verified locally |
 | 3. Protect account operations | Slice 1 | Planned |
 | 4. Limit assistant access | Policy and account checks from slice 3 | Planned |
 | 5. Make backup and recovery safe | Slice 1 | Planned |
@@ -42,6 +42,8 @@ Update each row as work progresses. Link the change and the evidence before mark
 - Add a clear local-data action for shared devices. Explain what signing out and deleting an account do to the browser’s copy. Preserve existing local maps during the storage migration.
 
 **Done when** a two-account, two-tab test covers sign-out and sign-in during a pending sync or account action. The current account receives only its own data. A previous workspace’s resolved suggestions stay out of new AI requests. Existing local work remains available after migration. [Sync hook](src/lib/sync/useSync.ts) · [Browser map storage](src/lib/map/storage.ts) · [Review storage](src/lib/refine/useRefine.ts)
+
+**Local verification.** On the production build, two Chrome tabs switched accounts while one tab held a sync response. The old request was cancelled and its response stayed out of the new workspace. Refine sent the current account’s saved review and key. The test also covered legacy map migration, confirmed copying of a signed-out draft, and clearing browser data while preserving the server copy. Each saved map now carries its own sync checkpoint, so two tabs opening a workspace together cannot pair a blank map with the other tab’s established server version. [Account boundary tests](src/lib/sync/server/account-boundary.test.ts) · [Browser workspace tests](src/lib/workspace/storage.test.ts)
 
 ## 3. Protect account operations
 

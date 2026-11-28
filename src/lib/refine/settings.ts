@@ -1,6 +1,5 @@
 import { DEFAULT_PROVIDER, providerInfo, type ProviderId } from './catalog';
-
-const STORAGE_KEY = 'immunity-map:ai:v1';
+import { readWorkspaceItem, writeWorkspaceItem, type Workspace } from '../workspace/storage';
 
 export interface AiSettings {
   provider: ProviderId;
@@ -15,10 +14,10 @@ export function defaultAiSettings(): AiSettings {
 }
 
 /** Settings from this browser, repaired if the provider or model no longer exists. */
-export function loadAiSettings(): AiSettings {
+export function loadAiSettings(workspace: Workspace): AiSettings {
   const fallback = defaultAiSettings();
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = readWorkspaceItem(workspace, 'ai');
     if (!raw) return fallback;
     const parsed = JSON.parse(raw) as Partial<AiSettings>;
     const info = providerInfo(parsed.provider ?? '');
@@ -30,10 +29,6 @@ export function loadAiSettings(): AiSettings {
   }
 }
 
-export function saveAiSettings(settings: AiSettings): void {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
-  } catch {
-    // Storage unavailable; settings last for this visit only.
-  }
+export function saveAiSettings(workspace: Workspace, settings: AiSettings): void {
+  writeWorkspaceItem(workspace, 'ai', JSON.stringify(settings));
 }

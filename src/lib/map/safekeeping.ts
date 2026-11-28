@@ -4,28 +4,21 @@
  * - remember when it was last backed up (exported), to nudge when that was long ago.
  */
 
-const LAST_BACKUP_KEY = 'stilltrue:lastBackup';
+import { readWorkspaceItem, writeWorkspaceItem, type Workspace } from '../workspace/storage';
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** A backup older than this, or none at all, earns a nudge. */
 export const BACKUP_EVERY_DAYS = 7;
 
-export function lastBackup(): Date | null {
-  try {
-    const raw = localStorage.getItem(LAST_BACKUP_KEY);
-    const date = raw ? new Date(raw) : null;
-    return date && !Number.isNaN(date.getTime()) ? date : null;
-  } catch {
-    return null;
-  }
+export function lastBackup(workspace: Workspace): Date | null {
+  const raw = readWorkspaceItem(workspace, 'lastBackup');
+  const date = raw ? new Date(raw) : null;
+  return date && !Number.isNaN(date.getTime()) ? date : null;
 }
 
-export function markBackedUp(at: Date = new Date()): void {
-  try {
-    localStorage.setItem(LAST_BACKUP_KEY, at.toISOString());
-  } catch {
-    // Storage unavailable: the nudge just shows again later.
-  }
+export function markBackedUp(workspace: Workspace, at: Date = new Date()): void {
+  writeWorkspaceItem(workspace, 'lastBackup', at.toISOString());
 }
 
 /** Whole calendar days between two dates, in local time. */

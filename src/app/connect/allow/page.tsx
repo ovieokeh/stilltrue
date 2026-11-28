@@ -26,8 +26,8 @@ export default async function AllowPage({ searchParams }: PageProps<'/connect/al
   return (
     <div className={styles.page}>
       <SiteHeader />
-      {client ? (
-        <AllowAssistant name={client.name} host={client.host} email={session?.user.email ?? null} />
+      {client && session?.user ? (
+        <AllowAssistant name={client.name} host={client.host} email={session.user.email} userId={session.user.id} />
       ) : (
         <main style={{ padding: '48px 24px', maxWidth: '60ch', margin: '0 auto' }}>
           <h1>This link has expired</h1>

@@ -3,7 +3,7 @@
 import { Dialog, dialogStyles } from '@/components/ui/Dialog';
 import { LinkedCardsIcon } from '@/components/ui/icons';
 import { SignIn } from '@/components/sync/AccountDialog';
-import { authClient } from '@/lib/auth/client';
+import { authClient, signOutAccount } from '@/lib/auth/client';
 
 /** The parts of the page's query that Better Auth adds to sign it. Dropped when starting over. */
 const SIGNATURE_PARAMS = ['sig', 'exp', 'ba_iat', 'ba_pl', 'ba_param', 'prompt'];
@@ -28,18 +28,18 @@ export function ConnectSignIn() {
 
   if (session.isPending) return null;
 
-  const email = session.data?.user.email;
-  if (email) {
+  const user = session.data?.user;
+  if (user) {
     return (
       <Dialog
         title="Connect to StillTrue"
-        subtitle={`Signed in as ${email}.`}
+        subtitle={`Signed in as ${user.email}.`}
         icon={<LinkedCardsIcon size={20} />}
         onSubmit={continueAuthorize}
         onClose={leave}
         footer={
           <>
-            <button type="button" className={dialogStyles.quiet} onClick={() => void authClient.signOut()}>
+            <button type="button" className={dialogStyles.quiet} onClick={() => void signOutAccount(user.id)}>
               Use another account
             </button>
             <span className={dialogStyles.grow} />

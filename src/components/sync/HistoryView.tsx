@@ -5,6 +5,7 @@ import { ArrowLeftIcon, ChevronLeftIcon, ChevronRightIcon } from '@/components/u
 import { diffMaps } from '@/lib/map/diff';
 import type { MapDoc } from '@/lib/map/types';
 import { fetchHistory, fetchSnapshot, isSyncError, restoreVersion, type HistoryEntry } from '@/lib/sync/client';
+import { useWorkspace } from '@/lib/workspace/context';
 import { MapCanvas } from '../map/MapCanvas';
 import styles from './HistoryView.module.css';
 
@@ -28,6 +29,7 @@ interface HistoryViewProps {
  * and put an earlier version back. Restoring is saved as a new version, so it can be undone too.
  */
 export function HistoryView({ onRestored, onClose }: HistoryViewProps) {
+  const { request, isCurrent } = useWorkspace();
   const [entries, setEntries] = useState<HistoryEntry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [index, setIndex] = useState(0);
@@ -37,12 +39,13 @@ export function HistoryView({ onRestored, onClose }: HistoryViewProps) {
   const [restoring, setRestoring] = useState(false);
 
   useEffect(() => {
-    void fetchHistory().then((result) => {
+    void fetchHistory(request).then((result) => {
+      if (!isCurrent()) return;
       if (isSyncError(result)) return setError(result.message);
       setEntries(result.entries);
       setIndex(Math.max(0, result.entries.length - 1));
     });
-  }, []);
+  }, [isCurrent, request]);
 
   // Load this version and the one before it (to show what changed).
   const entry = entries?.[index];
@@ -50,11 +53,11 @@ export function HistoryView({ onRestored, onClose }: HistoryViewProps) {
   useEffect(() => {
     for (const seq of [entry?.seq, previous?.seq]) {
       if (!seq || docs.has(seq)) continue;
-      void fetchSnapshot(seq).then((result) => {
-        if (!isSyncError(result)) setDocs((current) => new Map(current).set(seq, result.doc));
+      void fetchSnapshot(request, seq).then((result) => {
+        if (isCurrent() && !isSyncError(result)) setDocs((current) => new Map(current).set(seq, result.doc));
       });
     }
-  }, [docs, entry?.seq, previous?.seq]);
+  }, [docs, entry?.seq, previous?.seq, isCurrent, request]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -82,7 +85,8 @@ export function HistoryView({ onRestored, onClose }: HistoryViewProps) {
   const restore = async () => {
     if (!entry) return;
     setRestoring(true);
-    const result = await restoreVersion(entry.seq);
+    const result = await restoreVersion(request, entry.seq);
+    if (!isCurrent()) return;
     setRestoring(false);
     if (isSyncError(result)) return setError(result.message);
     onRestored();

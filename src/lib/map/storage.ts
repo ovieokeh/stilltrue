@@ -1,11 +1,14 @@
 import { cleanRuns } from '../test/validate';
+import { readWorkspaceMap, writeWorkspaceItem, type Workspace } from '../workspace/storage';
 import { COLUMNS } from './columns';
 import type { MapCard, MapDoc, MapLink } from './types';
 
-const STORAGE_KEY = 'immunity-map:map:v1';
 const FILE_FORMAT = 'immunity-map';
 /** Coaching notes stay short: a few sentences an assistant reads before every conversation. */
 export const MAX_COACH_NOTES = 1000;
+
+export const hasMapContent = (doc: MapDoc) =>
+  !!doc.title.trim() || !!doc.coach?.notes.trim() || doc.cards.some((card) => card.text.trim()) || !!doc.tests?.length;
 
 const isCard = (card: unknown): card is MapCard => {
   const c = card as Partial<MapCard> | null;
@@ -50,24 +53,39 @@ export function cleanMap(doc: MapDoc): MapDoc {
   return { version: 1, title: doc.title, cards, links, ...(tests.length ? { tests } : {}), ...(notes ? { coach: { notes } } : {}) };
 }
 
-/** The saved map, or null if there is none or it can't be read. */
-export function loadMap(): MapDoc | null {
+export interface MapCheckpoint {
+  version: number;
+  hash: string;
+  at: string;
+}
+
+interface BrowserMap {
+  doc: MapDoc;
+  checkpoint: MapCheckpoint | null;
+}
+
+/** The map and the server version this copy was based on. Older maps have no checkpoint. */
+export function loadMap(workspace: Workspace): BrowserMap | null {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = readWorkspaceMap(workspace);
     if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
-    return isMapDoc(parsed) ? cleanMap(parsed) : null;
+    if (isMapDoc(parsed)) return { doc: cleanMap(parsed), checkpoint: null };
+    const saved = parsed as Partial<BrowserMap> | null;
+    if (!saved || !isMapDoc(saved.doc)) return null;
+    const checkpoint = saved.checkpoint;
+    return {
+      doc: cleanMap(saved.doc),
+      checkpoint: checkpoint && Number.isSafeInteger(checkpoint.version) && checkpoint.version >= 0 &&
+        typeof checkpoint.hash === 'string' && typeof checkpoint.at === 'string' ? checkpoint : null,
+    };
   } catch {
     return null;
   }
 }
 
-export function saveMap(doc: MapDoc): void {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(doc));
-  } catch {
-    // Storage full or unavailable. The map still works for this visit.
-  }
+export function saveMap(workspace: Workspace, doc: MapDoc, checkpoint: MapCheckpoint | null = null): void {
+  writeWorkspaceItem(workspace, 'map', JSON.stringify({ doc, checkpoint }));
 }
 
 /** A map as the text of an export file. */

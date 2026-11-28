@@ -4,9 +4,12 @@ import { useState } from 'react';
 import { Dialog, dialogStyles } from '@/components/ui/Dialog';
 import { LinkedCardsIcon } from '@/components/ui/icons';
 import { authClient, passkeysSupported } from '@/lib/auth/client';
+import { EXPECTED_ACCOUNT } from '@/lib/auth/account';
 import { forgetPendingCode, pendingCode, rememberPendingCode } from '@/lib/auth/pending';
 import { MAX_COACH_NOTES } from '@/lib/map/storage';
 import type { SyncApi } from '@/lib/sync/useSync';
+import { useWorkspace } from '@/lib/workspace/context';
+import { announceBrowserSessionChange } from '@/lib/workspace/session';
 import styles from './AccountDialog.module.css';
 import { AssistantsSection } from './AssistantsSection';
 import { NudgesSection } from './NudgesSection';
@@ -25,6 +28,8 @@ interface AccountDialogProps {
   /** How they want assistants to coach them; saved with the map. */
   coachNotes: string;
   onSaveCoachNotes: (notes: string) => void;
+  onCopyLocal?: () => void;
+  onExport: () => void;
   onClose: () => void;
 }
 
@@ -33,18 +38,14 @@ interface AccountDialogProps {
  * Signed in: sync status, a passkey for next time, coaching notes for assistants, and signing out.
  * When the map changed both here and in the account, it asks which copy to keep.
  */
-export function AccountDialog({ sync, coachNotes, onSaveCoachNotes, onClose }: AccountDialogProps) {
-  return sync.user ? (
-    <SignedIn sync={sync} coachNotes={coachNotes} onSaveCoachNotes={onSaveCoachNotes} onClose={onClose} />
-  ) : (
-    <SignIn onClose={onClose} />
-  );
+export function AccountDialog(props: AccountDialogProps) {
+  return props.sync.user ? <SignedIn {...props} userId={props.sync.user.id} /> : <SignIn onClose={props.onClose} />;
 }
 
 const CODE_LENGTH = 6;
 
 const SIGN_IN_SUBTITLE =
-  'Your map stays on this device until you sign in. Signed in, it syncs across your devices, keeps a history of every change, and assistants like ChatGPT can reach it.';
+  'Signed-in accounts have separate maps. You can choose to copy a map from this device after signing in.';
 
 /** Sign in with an emailed code or a passkey. Also used on /connect, when an assistant asks to connect. */
 export function SignIn({
@@ -86,14 +87,20 @@ export function SignIn({
     setBusy(false);
     // On success the session changes and the dialog shows the account instead.
     if (failure) setError(failure.message ?? 'That code didn’t work. Check it, or send a new one.');
-    else forgetPendingCode();
+    else {
+      forgetPendingCode();
+      announceBrowserSessionChange();
+    }
   };
 
   const usePasskey = async () => {
     setError(null);
     const result = await authClient.signIn.passkey();
     if (result?.error) setError(result.error.message ?? 'That passkey didn’t work.');
-    else forgetPendingCode();
+    else if (result?.data) {
+      forgetPendingCode();
+      announceBrowserSessionChange();
+    }
   };
 
   const errorLine = error ? (
@@ -199,17 +206,24 @@ export function SignIn({
   );
 }
 
-function SignedIn({ sync, coachNotes, onSaveCoachNotes, onClose }: AccountDialogProps) {
+function SignedIn({ sync, userId, coachNotes, onSaveCoachNotes, onCopyLocal, onExport, onClose }: AccountDialogProps & { userId: string }) {
+  const { isCurrent, signal } = useWorkspace();
   const [notes, setNotes] = useState(coachNotes);
   const [passkeyNote, setPasskeyNote] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [signOutError, setSignOutError] = useState<string | null>(null);
   const notesChanged = notes.trim() !== coachNotes.trim();
 
-  if (confirmDelete) return <DeleteAccount sync={sync} onBack={() => setConfirmDelete(false)} onClose={onClose} />;
+  if (confirmDelete) return <DeleteAccount sync={sync} onExport={onExport} onBack={() => setConfirmDelete(false)} onClose={onClose} />;
 
   const addPasskey = async () => {
     setPasskeyNote(null);
-    const result = await authClient.passkey.addPasskey({ name: 'StillTrue' });
+    if (!isCurrent()) return;
+    const result = await authClient.passkey.addPasskey({
+      name: 'StillTrue',
+      fetchOptions: { headers: { [EXPECTED_ACCOUNT]: userId }, signal: signal() },
+    });
+    if (!isCurrent()) return;
     setPasskeyNote(
       result?.error ? (result.error.message ?? 'The passkey wasn’t added.') : 'Passkey added. Next time, sign in with it instead of an emailed code.',
     );
@@ -236,9 +250,10 @@ function SignedIn({ sync, coachNotes, onSaveCoachNotes, onClose }: AccountDialog
           <button
             type="button"
             className={dialogStyles.quiet}
-            onClick={() => {
-              void sync.signOut();
-              onClose();
+            onClick={async () => {
+              const failure = await sync.signOut();
+              if (failure) setSignOutError(failure);
+              else onClose();
             }}
           >
             Sign out
@@ -254,7 +269,7 @@ function SignedIn({ sync, coachNotes, onSaveCoachNotes, onClose }: AccountDialog
         <div className={styles.conflict}>
           <p>
             {sync.conflict.version === 0
-              ? 'Your account is empty, and the map on this device was synced with another account.'
+              ? 'Your account has no synced map yet.'
               : `Your account’s copy was saved ${ago(sync.conflict.updatedAt)} and has ${sync.conflict.doc.cards.length} cards.`}
           </p>
           <div className={styles.choices}>
@@ -302,6 +317,11 @@ function SignedIn({ sync, coachNotes, onSaveCoachNotes, onClose }: AccountDialog
 
       <AssistantsSection />
 
+      <p className={styles.note}>Signing out hides this account’s map and AI settings until you sign in again.</p>
+      {signOutError ? <p className={styles.error} role="alert">{signOutError}</p> : null}
+      {onCopyLocal ? (
+        <button type="button" className={dialogStyles.secondary} onClick={onCopyLocal}>Copy the signed-out map…</button>
+      ) : null}
       <p className={styles.note}>
         <a className={styles.inlineLink} href="/privacy" target="_blank" rel="noopener">
           Privacy
@@ -316,7 +336,7 @@ function SignedIn({ sync, coachNotes, onSaveCoachNotes, onClose }: AccountDialog
 }
 
 /** The confirmation step: says exactly what goes and what stays, then deletes. */
-function DeleteAccount({ sync, onBack, onClose }: { sync: SyncApi; onBack: () => void; onClose: () => void }) {
+function DeleteAccount({ sync, onExport, onBack, onClose }: { sync: SyncApi; onExport: () => void; onBack: () => void; onClose: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -353,8 +373,9 @@ function DeleteAccount({ sync, onBack, onClose }: { sync: SyncApi; onBack: () =>
         <li>Your account, synced map, its whole history and your passkeys are removed from the server now.</li>
         <li>Assistants connected to your map lose access.</li>
         <li>Copies in the nightly backups are gone within 14 days.</li>
-        <li>The map on this device stays, so you can export it first or keep using it signed out.</li>
+        <li>This account’s map, reviews, and AI settings are removed from this browser. You can export the map first.</li>
       </ul>
+      <button type="button" className={dialogStyles.secondary} onClick={onExport} disabled={busy}>Export map</button>
       <p className={styles.note}>This can’t be undone.</p>
       {error ? (
         <p className={styles.error} role="alert">

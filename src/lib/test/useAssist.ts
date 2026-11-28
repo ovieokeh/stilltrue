@@ -5,6 +5,7 @@ import type { MapDoc } from '../map/types';
 import { loadAiSettings } from '../refine/settings';
 import type { RefineErrorInfo } from '../refine/types';
 import type { AssistInput, AssistOutput, AssistTask } from './assist';
+import { useWorkspace } from '../workspace/context';
 
 export type AssistState<T> =
   | { status: 'idle' }
@@ -18,6 +19,7 @@ export type AssistState<T> =
  * Each `run` replaces the last; an older answer arriving late is ignored.
  */
 export function useAssist<K extends AssistTask>(task: K, doc: MapDoc, cardId: string) {
+  const { workspace, request: workspaceRequest, isCurrent } = useWorkspace();
   const [state, setState] = useState<AssistState<AssistOutput[K]>>({ status: 'idle' });
   const request = useRef<AbortController | null>(null);
   const docRef = useRef(doc);
@@ -29,13 +31,14 @@ export function useAssist<K extends AssistTask>(task: K, doc: MapDoc, cardId: st
 
   const run = useCallback(
     async (input: AssistInput = {}): Promise<AssistOutput[K] | null> => {
+      if (!isCurrent()) return null;
       request.current?.abort();
       const controller = new AbortController();
       request.current = controller;
       setState({ status: 'loading' });
-      const settings = loadAiSettings();
+      const settings = loadAiSettings(workspace);
       try {
-        const response = await fetch('/api/assist', {
+        const response = await workspaceRequest('/api/assist', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({
@@ -50,7 +53,7 @@ export function useAssist<K extends AssistTask>(task: K, doc: MapDoc, cardId: st
         });
         const body: unknown = await response.json().catch(() => null);
         // A newer run, a reset, or unmounting replaced this request.
-        if (controller.signal.aborted || request.current !== controller) return null;
+        if (controller.signal.aborted || request.current !== controller || !isCurrent()) return null;
         if (!response.ok || body === null) {
           const error = (body as { error?: RefineErrorInfo } | null)?.error;
           setState({
@@ -64,12 +67,12 @@ export function useAssist<K extends AssistTask>(task: K, doc: MapDoc, cardId: st
         setState({ status: 'done', value });
         return value;
       } catch {
-        if (controller.signal.aborted || request.current !== controller) return null;
+        if (controller.signal.aborted || request.current !== controller || !isCurrent()) return null;
         setState({ status: 'error', noKey: false, message: 'Couldn’t reach the app’s server.' });
         return null;
       }
     },
-    [cardId, task],
+    [cardId, isCurrent, task, workspace, workspaceRequest],
   );
 
   const reset = useCallback(() => {
