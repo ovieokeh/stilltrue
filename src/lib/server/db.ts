@@ -15,7 +15,7 @@ export function getDb(): Database.Database {
   if (db) return db;
   mkdirSync(dataDir(), { recursive: true });
   const restoring = existsSync(restoreMarker());
-  const opened = new Database(join(dataDir(), 'stilltrue.db'), { fileMustExist: restoring });
+  const opened = new Database(join(/* turbopackIgnore: true */ dataDir(), 'stilltrue.db'), { fileMustExist: restoring });
   try {
     opened.pragma('busy_timeout = 5000');
     opened.pragma('journal_mode = WAL');

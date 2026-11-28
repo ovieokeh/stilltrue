@@ -61,11 +61,18 @@ function toRefineError(error: unknown): RefineError {
 }
 
 function createClient(apiKey?: string): Anthropic {
-  if (!apiKey && !hasServerCredentials()) {
-    throw new RefineError('no_credentials', 'No Anthropic API key found. Add one in AI settings.');
+  if (process.env.NODE_ENV === 'production') {
+    if (!apiKey) throw new RefineError('no_credentials', 'Add your Anthropic API key in AI settings.');
+
+    // The SDK merges environment-supplied headers after its generated credentials.
+    return new Anthropic({
+      apiKey,
+      defaultHeaders: [['authorization', `Bearer ${apiKey}`], ['x-api-key', null]],
+    });
   }
-  // With no key, the SDK resolves ANTHROPIC_API_KEY or an `ant auth login` profile.
-  return apiKey ? new Anthropic({ apiKey }) : new Anthropic();
+  if (apiKey) return new Anthropic({ apiKey });
+  if (hasServerCredentials()) return new Anthropic();
+  throw new RefineError('no_credentials', 'No Anthropic API key found. Add one in AI settings.');
 }
 
 export const anthropicProvider: RefineProvider = {

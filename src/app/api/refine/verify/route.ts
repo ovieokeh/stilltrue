@@ -9,7 +9,7 @@ const BodySchema = z.object({
 
 /**
  * POST /api/refine/verify
- * Checks that an API key (or the server's own credentials) works. Costs no tokens.
+ * Checks that an API key works. Development can also check the local server's credentials.
  */
 export async function POST(request: Request) {
   try {

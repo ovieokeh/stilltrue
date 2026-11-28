@@ -47,7 +47,7 @@ export default function PrivacyPage() {
           </li>
           <li>
             <b>Backups:</b> a copy of the database is made each night and kept for 14 days, on the same server, so a
-            damaged database can be put back. The operator may also download a copy to keep off the server.
+            damaged database can be put back. The operator accesses backups through restricted server storage.
             Restoring any copy re-applies deletions, so a deleted account can’t come back.
           </li>
           <li>

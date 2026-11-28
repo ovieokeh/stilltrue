@@ -106,8 +106,8 @@ export function AiSettingsDialog({ onClose }: { onClose: () => void }) {
             onToggle={() => setKeyInfoOpen((open) => !open)}
             onClose={() => setKeyInfoOpen(false)}
           >
-            Stored only in this browser. It goes to this app’s local server, which forwards it to {info.label} for
-            each review and never saves it. Leave it empty to use the server’s <code>{info.envVar}</code>.
+            Saved in this browser. The app sends it to {info.label} when you request AI help or test your key.
+            {process.env.NODE_ENV !== 'production' ? <> Leave it empty to use the development server’s credentials.</> : null}
           </InfoTip>
         </div>
         <div className={styles.keyRow}>

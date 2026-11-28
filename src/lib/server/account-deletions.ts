@@ -4,8 +4,8 @@ import Database from 'better-sqlite3';
 import { forgetDataKeys } from './encryption';
 import { dataDir } from './paths';
 
-const deletionLogPath = () => join(dataDir(), 'account-deletions.db');
-export const restoreMarker = () => join(dataDir(), 'restore-pending');
+const deletionLogPath = () => join(/* turbopackIgnore: true */ dataDir(), 'account-deletions.db');
+export const restoreMarker = () => join(/* turbopackIgnore: true */ dataDir(), 'restore-pending');
 
 interface Deletion {
   userId: string;
@@ -30,7 +30,7 @@ export function recordAccountDeletion(userId: string, purgeLegacy: boolean): Del
 export function purgeAccount(db: Database.Database, { userId, purgeLegacy }: Deletion) {
   if (purgeLegacy) {
     for (const name of ['map.json', 'history', 'map.imported.json', 'history.imported']) {
-      rmSync(join(dataDir(), name), { recursive: true, force: true });
+      rmSync(join(/* turbopackIgnore: true */ dataDir(), name), { recursive: true, force: true });
     }
   }
   // The data key goes first: without it, any copy of this account's data that remains can't be read.

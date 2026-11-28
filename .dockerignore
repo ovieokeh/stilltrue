@@ -1,8 +1,29 @@
-node_modules
-.next
-out
-.git
-.claude
-*.tsbuildinfo
-.DS_Store
-.env*
+# Allow only build inputs. Map exports can have any filename.
+**
+!next.config.ts
+!src
+!src/**
+!public
+!public/**
+!scripts
+scripts/*
+!scripts/healthcheck.js
+
+# Exclude runtime data and secrets even inside an allowed directory.
+**/data
+**/backups
+**/exports
+**/history.imported
+**/.env*
+**/*.db
+**/*.db-*
+**/*.db.*
+**/*.sqlite*
+**/*.key
+**/*.pem
+**/*.p12
+**/*.pfx
+**/*.json
+!package.json
+!package-lock.json
+!tsconfig.json

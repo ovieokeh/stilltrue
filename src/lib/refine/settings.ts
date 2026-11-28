@@ -5,7 +5,7 @@ const STORAGE_KEY = 'immunity-map:ai:v1';
 export interface AiSettings {
   provider: ProviderId;
   model: string;
-  /** Empty means "use the local server's own credentials". */
+  /** Development can use the local server's credentials when this is empty. */
   apiKey: string;
 }
 

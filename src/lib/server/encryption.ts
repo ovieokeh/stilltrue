@@ -35,7 +35,7 @@ function parseKey(value: string, name: string): MasterKey {
 
 /** Local development without a key: one is made and kept in the data folder. Never in production. */
 function devKey(): string {
-  const file = join(dataDir(), 'dev-encryption.key');
+  const file = join(/* turbopackIgnore: true */ dataDir(), 'dev-encryption.key');
   if (!existsSync(file)) {
     mkdirSync(dataDir(), { recursive: true });
     writeFileSync(file, randomBytes(32).toString('base64'), { mode: 0o600 });

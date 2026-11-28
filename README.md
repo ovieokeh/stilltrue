@@ -14,6 +14,8 @@ npm run build      # production build + type check
 
 ## Deploy
 
+Track hardening work and release checks in the [security plan](SECURITY-PLAN.md).
+
 The `Dockerfile` builds a standalone Next.js server that listens on `0.0.0.0:3000`.
 On Coolify, use the Dockerfile build pack and port 3000. For the health check, choose
 "Container command" with `node healthcheck.js` (the image has no curl or wget).
@@ -55,7 +57,7 @@ Server settings (Coolify: Environment Variables):
 | --- | --- | --- |
 | `BETTER_AUTH_SECRET` | yes | 32+ random bytes: `openssl rand -base64 32` |
 | `BETTER_AUTH_URL` | yes | The site's address, e.g. `https://stilltrue.k3olabs.com`. Passkeys are tied to it |
-| `STILLTRUE_OWNER_EMAIL` | yes | The account that inherits the map synced before accounts, and that can download backups |
+| `STILLTRUE_OWNER_EMAIL` | for legacy migration | The account that inherits the map synced before accounts |
 | `STILLTRUE_ENCRYPTION_KEY` | yes | 32 random bytes, base64: `openssl rand -base64 32`. Encrypts every account's data key. **Keep a copy in a password manager: without it, no map can be read, backups included.** |
 | `STILLTRUE_ENCRYPTION_KEY_PREVIOUS` | when changing keys | The old master key, while data keys are re-wrapped to the new one |
 | `SMTP_*` | yes | Sign-in codes use the same mail settings as feedback (above) |
@@ -87,8 +89,8 @@ until every account has been used (or until backups made before the change have 
 
 **Database backups.** Each day the server copies the database to `/app/data/backups/stilltrue-<date>.db`
 and keeps the last 14 (`src/lib/server/backup.ts`, started from `src/instrumentation.ts`). These
-undo a bad write or a damaged file, but share the server's disk. For a copy off the server, sign in
-as the owner and open `/api/backup`: it downloads the database as it is right now.
+undo a bad write or a damaged file, but share the server's disk. Operators access snapshots through
+restricted server storage. The former browser download at `/api/backup` returns `410 Gone`.
 
 The active volume also holds `account-deletions.db`, a log of deleted account IDs that stays outside
 the snapshots. Keep a current copy of this log separately if you plan to recover on another host.
@@ -160,13 +162,14 @@ How it works (Better Auth plugins, `src/lib/auth/server.ts`):
 
 ### Install as an app
 
-`public/sw.js` is a small service worker (production builds only). Pages load network first
-and fall back to the cache offline; `/_next/static` assets are cached once. Bump `VERSION`
-in it to drop old caches. "Install app…" in the ⋯ menu uses the browser's install prompt
+`public/sw.js` is a small service worker (production builds only). The public app shell loads
+without sign-in credentials and falls back to the cache offline. The worker caches static assets
+and sends APIs, sign-in, and reminder links straight to the network. Bump `VERSION` to drop old
+StillTrue caches. "Install app…" in the ⋯ menu uses the browser's install prompt
 (Chrome, Edge) or shows steps (Safari: Share → Add to Home Screen, or File → Add to Dock).
 
-Don't set `ANTHROPIC_API_KEY` on a public deployment. Refine falls back to it when a
-visitor hasn't entered their own key, so anyone could spend it.
+Production AI requests require a key entered in AI settings. Local development can also use
+the server's Anthropic credentials.
 
 `/map?example` loads a worked example under a banner. It is never saved, so it can't overwrite your map.
 
@@ -221,8 +224,8 @@ or for the whole map. Each can be applied (rewrite a card, add a connection, add
   (`server/provider.ts`). Adapters live in `server/` (Claude today); `catalog.ts` lists providers
   and models for the UI.
 - `POST /api/refine` runs on the local server. The API key comes from AI settings (⋯ menu, stored
-  in this browser) and is used per request, never stored server-side. With no key entered, the
-  server falls back to `ANTHROPIC_API_KEY` or an `ant auth login` profile.
+  in this browser) and is used per request. In development, an empty key can use
+  `ANTHROPIC_API_KEY` or an `ant auth login` profile on the local server.
 - The map is sent to the chosen provider when you run Refine.
 - Suggestions are Open, Applied, or Dismissed (tabs in the panel). Hovering an open suggestion
   previews its change on the board (dashed link, ghost card, or new text) before you apply it.

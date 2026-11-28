@@ -192,7 +192,7 @@ export function deleteAccount(userId: string) {
 // ——— The owner, and the map from before accounts ———
 
 /** The account that inherits the map synced before accounts existed (STILLTRUE_OWNER_EMAIL). */
-export function ownerUserId(): string | null {
+function ownerUserId(): string | null {
   const email = (process.env.STILLTRUE_OWNER_EMAIL ?? '').trim().toLowerCase();
   if (!email) return null;
   try {
@@ -207,13 +207,13 @@ const isOwner = (userId: string) => ownerUserId() === userId;
 
 /** Moves the pre-accounts map (map.json and history/ in the data folder) into the owner's account, once. */
 function importLegacy(userId: string) {
-  const file = join(dataDir(), 'map.json');
+  const file = join(/* turbopackIgnore: true */ dataDir(), 'map.json');
   if (!existsSync(file)) return;
   try {
     const legacy = JSON.parse(readFileSync(file, 'utf8')) as Partial<StoredMap>;
     const doc = isMapDoc(legacy.doc) ? cleanMap(legacy.doc) : null;
     if (!doc || typeof legacy.version !== 'number') return;
-    const historyDir = join(dataDir(), 'history');
+    const historyDir = join(/* turbopackIgnore: true */ dataDir(), 'history');
     const indexFile = join(historyDir, 'index.json');
     const index = existsSync(indexFile) ? (JSON.parse(readFileSync(indexFile, 'utf8')) as HistoryEntry[]) : [];
     const db = getDb();
@@ -240,8 +240,8 @@ function importLegacy(userId: string) {
     }).immediate();
     if (!imported) return;
     // Keep the old files, renamed, in case anything needs checking.
-    renameSync(file, join(dataDir(), 'map.imported.json'));
-    if (existsSync(historyDir)) renameSync(historyDir, join(dataDir(), 'history.imported'));
+    renameSync(file, join(/* turbopackIgnore: true */ dataDir(), 'map.imported.json'));
+    if (existsSync(historyDir)) renameSync(historyDir, join(/* turbopackIgnore: true */ dataDir(), 'history.imported'));
     console.log(`[sync] moved the pre-accounts map and ${index.length} history entries into the owner's account`);
   } catch (error) {
     console.error('[sync] couldn’t move the pre-accounts map:', error);
