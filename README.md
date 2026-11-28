@@ -56,6 +56,8 @@ Server settings (Coolify: Environment Variables):
 | `BETTER_AUTH_SECRET` | yes | 32+ random bytes: `openssl rand -base64 32` |
 | `BETTER_AUTH_URL` | yes | The site's address, e.g. `https://stilltrue.k3olabs.com`. Passkeys are tied to it |
 | `STILLTRUE_OWNER_EMAIL` | yes | The account that inherits the map synced before accounts, and that can download backups |
+| `STILLTRUE_ENCRYPTION_KEY` | yes | 32 random bytes, base64: `openssl rand -base64 32`. Encrypts every account's data key. **Keep a copy in a password manager: without it, no map can be read, backups included.** |
+| `STILLTRUE_ENCRYPTION_KEY_PREVIOUS` | when changing keys | The old master key, while data keys are re-wrapped to the new one |
 | `SMTP_*` | yes | Sign-in codes use the same mail settings as feedback (above) |
 
 Everything lives in one SQLite file, `stilltrue.db`, in `/app/data`: mount a volume there (Coolify:
@@ -71,6 +73,18 @@ passkeys and sessions (`DELETE /api/account`). It also removes copies left by th
 migration if they belong to that account. The device keeps its copy and asks before syncing it to
 another account.
 
+**Encryption at rest** (`src/lib/server/encryption.ts`). Each account has its own random data key.
+Its map, history snapshots and change summaries (which quote cards) are sealed with it, AES-256-GCM,
+bound to the account and field. Data keys are stored wrapped by `STILLTRUE_ENCRYPTION_KEY`. Emails
+and timestamps stay readable; sign-in needs them. On start, any value still in plain text (from
+before encryption, or a restored older backup) is sealed and the file is rewritten. Deleting an
+account deletes its data key first. Without the key set, production refuses to read or save maps;
+local development makes one in `data/dev-encryption.key`.
+
+To change the master key: set the new one as `STILLTRUE_ENCRYPTION_KEY` and the old one as
+`STILLTRUE_ENCRYPTION_KEY_PREVIOUS`. Data keys are re-wrapped as accounts are used; keep the old key
+until every account has been used (or until backups made before the change have aged out).
+
 **Database backups.** Each day the server copies the database to `/app/data/backups/stilltrue-<date>.db`
 and keeps the last 14 (`src/lib/server/backup.ts`, started from `src/instrumentation.ts`). These
 undo a bad write or a damaged file, but share the server's disk. For a copy off the server, sign in
@@ -79,6 +93,8 @@ as the owner and open `/api/backup`: it downloads the database as it is right no
 The active volume also holds `account-deletions.db`, a log of deleted account IDs that stays outside
 the snapshots. Keep a current copy of this log separately if you plan to recover on another host.
 Use SQLite's backup command to copy the log while the app is running.
+
+Backups are encrypted the same way, so restoring one needs the same `STILLTRUE_ENCRYPTION_KEY`.
 
 To restore a snapshot:
 

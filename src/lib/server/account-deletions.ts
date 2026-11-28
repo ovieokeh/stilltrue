@@ -1,6 +1,7 @@
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import Database from 'better-sqlite3';
+import { forgetDataKeys } from './encryption';
 import { dataDir } from './paths';
 
 const deletionLogPath = () => join(dataDir(), 'account-deletions.db');
@@ -32,6 +33,9 @@ export function purgeAccount(db: Database.Database, { userId, purgeLegacy }: Del
       rmSync(join(dataDir(), name), { recursive: true, force: true });
     }
   }
+  // The data key goes first: without it, any copy of this account's data that remains can't be read.
+  if (hasTable(db, 'account_key')) db.prepare('DELETE FROM account_key WHERE user_id = ?').run(userId);
+  forgetDataKeys(userId);
   db.prepare('DELETE FROM map_history WHERE user_id = ?').run(userId);
   db.prepare('DELETE FROM map WHERE user_id = ?').run(userId);
   // A snapshot taken before the first sign-in may have no Better Auth tables yet.

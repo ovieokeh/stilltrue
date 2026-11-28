@@ -5,6 +5,7 @@ import { cleanMap, isMapDoc } from '@/lib/map/storage';
 import type { MapDoc } from '@/lib/map/types';
 import { purgeAccount, recordAccountDeletion } from '@/lib/server/account-deletions';
 import { getDb } from '@/lib/server/db';
+import { openFor, sealFor } from '@/lib/server/encryption';
 import { dataDir } from '@/lib/server/paths';
 
 /**
@@ -67,9 +68,16 @@ const parseDoc = (text: string): MapDoc | null => {
   }
 };
 
+// Map content is encrypted at rest (lib/server/encryption.ts). Opening throws rather than returning
+// nothing when a value can't be decrypted, so a key problem can never look like an empty account.
+const sealDoc = (userId: string, doc: MapDoc) => sealFor(getDb(), userId, 'doc', JSON.stringify(doc));
+const openDoc = (userId: string, stored: string) => parseDoc(openFor(getDb(), userId, 'doc', stored));
+const sealSummary = (userId: string, lines: string[]) => sealFor(getDb(), userId, 'summary', JSON.stringify(lines));
+const openSummary = (userId: string, stored: string) => JSON.parse(openFor(getDb(), userId, 'summary', stored)) as string[];
+
 function readRow(userId: string): StoredMap | null {
   const row = getDb().prepare('SELECT doc, version, updated_at FROM map WHERE user_id = ?').get(userId) as MapRow | undefined;
-  const doc = row ? parseDoc(row.doc) : null;
+  const doc = row ? openDoc(userId, row.doc) : null;
   return row && doc ? { doc, version: row.version, updatedAt: row.updated_at } : null;
 }
 
@@ -77,7 +85,7 @@ function snapshotDoc(userId: string, seq: number): MapDoc | null {
   const row = getDb().prepare('SELECT doc FROM map_history WHERE user_id = ? AND seq = ?').get(userId, seq) as
     | { doc: string }
     | undefined;
-  return row ? parseDoc(row.doc) : null;
+  return row ? openDoc(userId, row.doc) : null;
 }
 
 export async function readStoredMap(userId: string): Promise<StoredMap | null> {
@@ -91,7 +99,7 @@ export async function readHistory(userId: string): Promise<HistoryEntry[]> {
   const rows = getDb()
     .prepare('SELECT seq, version, at, source, summary, cards FROM map_history WHERE user_id = ? ORDER BY seq')
     .all(userId) as HistoryRow[];
-  return rows.map((row) => ({ ...row, summary: JSON.parse(row.summary) as string[] }));
+  return rows.map((row) => ({ ...row, summary: openSummary(userId, row.summary) }));
 }
 
 export async function readSnapshot(userId: string, seq: number): Promise<MapDoc | null> {
@@ -109,8 +117,8 @@ function recordHistory(userId: string, before: StoredMap | null, stored: StoredM
     .get(userId) as HistoryRow | undefined;
   // History that starts after the map existed keeps the map as it was, so it can be restored.
   if (!last && before) {
-    const first = JSON.stringify(['The map as it was when history began']);
-    insert.run(userId, 1, before.version, before.updatedAt, 'app', first, before.doc.cards.length, JSON.stringify(before.doc));
+    const first = sealSummary(userId, ['The map as it was when history began']);
+    insert.run(userId, 1, before.version, before.updatedAt, 'app', first, before.doc.cards.length, sealDoc(userId, before.doc));
     last = { seq: 1, version: before.version, at: before.updatedAt, source: 'app', summary: first, cards: before.doc.cards.length };
   }
   const merge =
@@ -125,9 +133,9 @@ function recordHistory(userId: string, before: StoredMap | null, stored: StoredM
     stored.version,
     stored.updatedAt,
     source,
-    JSON.stringify(lines.length ? lines : ['Edits that cancelled out']),
+    sealSummary(userId, lines.length ? lines : ['Edits that cancelled out']),
     stored.doc.cards.length,
-    JSON.stringify(stored.doc),
+    sealDoc(userId, stored.doc),
   );
 }
 
@@ -150,7 +158,7 @@ export async function writeStoredMap(
     db.prepare(
       `INSERT INTO map (user_id, doc, version, updated_at) VALUES (?, ?, ?, ?)
        ON CONFLICT(user_id) DO UPDATE SET doc = excluded.doc, version = excluded.version, updated_at = excluded.updated_at`,
-    ).run(userId, JSON.stringify(stored.doc), stored.version, stored.updatedAt);
+    ).run(userId, sealDoc(userId, stored.doc), stored.version, stored.updatedAt);
     recordHistory(userId, current, stored, meta.source, meta.summary);
     return { ok: true, stored };
   }).immediate();
@@ -214,7 +222,7 @@ function importLegacy(userId: string) {
       db.prepare('INSERT OR IGNORE INTO legacy_map_owner (slot, user_id) VALUES (1, ?)').run(userId);
       db.prepare('INSERT OR IGNORE INTO map (user_id, doc, version, updated_at) VALUES (?, ?, ?, ?)').run(
         userId,
-        JSON.stringify(doc),
+        sealDoc(userId, doc),
         legacy.version,
         String(legacy.updatedAt ?? new Date().toISOString()),
       );
@@ -224,7 +232,9 @@ function importLegacy(userId: string) {
       for (const entry of index) {
         const snapshot = join(historyDir, `${entry.seq}.json`);
         if (!existsSync(snapshot)) continue;
-        insert.run(userId, entry.seq, entry.version, entry.at, entry.source, JSON.stringify(entry.summary), entry.cards, readFileSync(snapshot, 'utf8'));
+        const snapshotMap = parseDoc(readFileSync(snapshot, 'utf8'));
+        if (!snapshotMap) continue;
+        insert.run(userId, entry.seq, entry.version, entry.at, entry.source, sealSummary(userId, entry.summary), entry.cards, sealDoc(userId, snapshotMap));
       }
       return true;
     }).immediate();

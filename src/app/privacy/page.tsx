@@ -41,13 +41,18 @@ export default function PrivacyPage() {
             <b>In transit:</b> every connection uses HTTPS.
           </li>
           <li>
+            <b>At rest:</b> your map, its history and your coaching notes are encrypted with a key that belongs to
+            your account alone. That key is itself encrypted with a server key kept outside the database, so a copy
+            of the database or of a backup can’t be read on its own.
+          </li>
+          <li>
             <b>Backups:</b> a copy of the database is made each night and kept for 14 days, on the same server, so a
             damaged database can be put back. The operator may also download a copy to keep off the server.
             Restoring any copy re-applies deletions, so a deleted account can’t come back.
           </li>
           <li>
-            <b>Who can read it:</b> you. As the person running the server, the operator can technically read the
-            database. We don’t look at maps, and the data isn’t encrypted per person yet.
+            <b>Who can read it:</b> you, and assistants you connect. The running server has to read your map to sync
+            it and to answer assistants, so the operator could technically read it. We don’t look at maps.
           </li>
         </ul>
 

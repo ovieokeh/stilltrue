@@ -2,6 +2,7 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import Database from 'better-sqlite3';
 import { recoverAccounts, restoreMarker } from './account-deletions';
+import { forgetDataKeys, sealPlainRows } from './encryption';
 import { dataDir } from './paths';
 
 /**
@@ -18,6 +19,8 @@ export function getDb(): Database.Database {
   try {
     opened.pragma('busy_timeout = 5000');
     opened.pragma('journal_mode = WAL');
+    // Deleted content is overwritten, not just marked free, so it doesn't linger in the file.
+    opened.pragma('secure_delete = ON');
     opened.exec(`
       CREATE TABLE IF NOT EXISTS map (
         user_id TEXT PRIMARY KEY,
@@ -36,12 +39,21 @@ export function getDb(): Database.Database {
         doc TEXT NOT NULL,
         PRIMARY KEY (user_id, seq)
       );
+      CREATE TABLE IF NOT EXISTS account_key (
+        user_id TEXT PRIMARY KEY,
+        key_id TEXT NOT NULL,
+        wrapped TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      );
       CREATE TABLE IF NOT EXISTS legacy_map_owner (
         slot INTEGER PRIMARY KEY CHECK (slot = 1),
         user_id TEXT NOT NULL
       );
     `);
     recoverAccounts(opened, restoring);
+    // Maps stored before encryption, or brought back by restoring an older backup.
+    const sealed = sealPlainRows(opened);
+    if (sealed) console.log(`[db] encrypted ${sealed} stored maps and history entries`);
     db = opened;
   } catch (error) {
     opened.close();
@@ -58,4 +70,5 @@ export function finishPendingRestore() {
 export function closeDb() {
   db?.close();
   db = null;
+  forgetDataKeys();
 }
