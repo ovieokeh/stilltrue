@@ -17,6 +17,8 @@ export interface ProviderInfo {
   label: string;
   keyLabel: string;
   keyPlaceholder: string;
+  /** Environment variable the local server falls back to when no key is entered. */
+  envVar: string;
   models: readonly ModelOption[];
   defaultModel: string;
   /** Used for small, quick help (test ideas, drafts, checks), whatever the chosen review model. */
@@ -29,6 +31,7 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     label: 'Anthropic (Claude)',
     keyLabel: 'Anthropic API key',
     keyPlaceholder: 'sk-ant-…',
+    envVar: 'ANTHROPIC_API_KEY',
     models: [
       { id: 'claude-opus-5-5', label: 'Claude Opus 5.5', note: 'Most thoughtful' },
       { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', note: 'Faster' },
