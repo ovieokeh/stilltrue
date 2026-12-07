@@ -1,4 +1,6 @@
 import { handleMessage, type MapStore } from '@/lib/mcp/protocol';
+import { siteOrigin } from '@/lib/server/origin';
+import { InvalidBody, requestJson } from '@/lib/server/request-body';
 import { readHistory, readStoredMap, restoreSnapshot, writeStoredMap } from '@/lib/sync/server/store';
 
 /** One account's map, as the MCP tools see it. Assistant changes are saved as versions from 'assistant'. */
@@ -9,27 +11,34 @@ export const storeFor = (userId: string): MapStore => ({
   restore: (seq) => restoreSnapshot(userId, seq),
 });
 
-/** The site's public address, behind a proxy too (for links back to the app). */
-function siteBase(request: Request) {
-  const proto = request.headers.get('x-forwarded-proto');
-  const host = request.headers.get('x-forwarded-host') ?? request.headers.get('host');
-  return proto && host ? `${proto}://${host}` : new URL(request.url).origin;
-}
-
 /**
- * Answers one MCP POST (Streamable HTTP, stateless, JSON answers, batches allowed) against a store.
+ * Answers one MCP POST (Streamable HTTP, stateless, JSON answers, batches of up to 10) against a store.
+ * Bodies are capped at 128 KB.
  * Notifications get 202 with no body.
  */
 export async function serveMcp(request: Request, store: MapStore): Promise<Response> {
-  const body: unknown = await request.json().catch(() => undefined);
-  if (body === undefined) {
-    return Response.json({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } }, { status: 400 });
+  let body: unknown;
+  try {
+    body = await requestJson(request, 128 * 1024);
+  } catch (error) {
+    const status = error instanceof InvalidBody ? error.status : 400;
+    return Response.json({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Invalid request body' } }, { status });
   }
-  const toolCtx = { now: new Date(), mapUrl: `${siteBase(request)}/map` };
+  // Links back to the app use the configured address, never one taken from request headers.
+  const toolCtx = { now: new Date(), mapUrl: `${siteOrigin()}/map` };
   const messages = Array.isArray(body) ? body : [body];
-  const answers = (await Promise.all(messages.map((message) => handleMessage(message, store, toolCtx)))).filter(
-    (answer) => answer !== null,
-  );
+  if (!messages.length || messages.length > 10) {
+    return Response.json(
+      { jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Batch must contain between 1 and 10 messages' } },
+      { status: 400 },
+    );
+  }
+  // One at a time, so a batch of writes applies in order and can't race itself.
+  const answers = [];
+  for (const message of messages) {
+    const answer = await handleMessage(message, store, toolCtx);
+    if (answer) answers.push(answer);
+  }
   if (!answers.length) return new Response(null, { status: 202 });
   return Response.json(Array.isArray(body) ? answers : answers[0]);
 }

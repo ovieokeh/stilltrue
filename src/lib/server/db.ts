@@ -52,6 +52,12 @@ export function getDb(): Database.Database {
         sent TEXT NOT NULL,
         last_sent_on TEXT
       );
+      CREATE TABLE IF NOT EXISTS request_quota (
+        id TEXT PRIMARY KEY,
+        expires_at INTEGER NOT NULL,
+        hits INTEGER NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS request_quota_expiry ON request_quota (expires_at);
       CREATE TABLE IF NOT EXISTS legacy_map_owner (
         slot INTEGER PRIMARY KEY CHECK (slot = 1),
         user_id TEXT NOT NULL

@@ -25,6 +25,11 @@ export async function sendMail(message: {
     host: env.SMTP_HOST,
     port,
     secure: port === 465,
+    // Never send credentials or mail over an unencrypted connection, and don't hang on a dead relay.
+    requireTLS: port !== 465,
+    connectionTimeout: 15_000,
+    greetingTimeout: 15_000,
+    socketTimeout: 30_000,
     auth: { user: env.SMTP_USER, pass: env.SMTP_PASS },
   });
   await transport.sendMail({

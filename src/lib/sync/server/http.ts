@@ -1,9 +1,16 @@
 import { EXPECTED_ACCOUNT } from '@/lib/auth/account';
 import { userIdFor } from '@/lib/auth/server';
+import { InvalidBody } from '@/lib/server/request-body';
 
 /** A JSON error answer, with optional extra fields. */
 export const fail = (code: string, message: string, status: number, extra: object = {}) =>
   Response.json({ error: { code, message }, ...extra }, { status });
+
+/** The answer for a body that's too large, the wrong type or unreadable. Rethrows anything else. */
+export function bodyFailure(error: unknown) {
+  if (!(error instanceof InvalidBody)) throw error;
+  return fail(error.status === 413 ? 'request_too_large' : 'invalid_request', error.message, error.status);
+}
 
 /** The signed-in user's id, or the error to send back. */
 export async function requireUser(request: Request): Promise<{ userId: string } | { denied: Response }> {

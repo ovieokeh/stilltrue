@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { requestJson } from '@/lib/server/request-body';
 import { isMapDoc } from '@/lib/map/storage';
 import type { MapDoc } from '@/lib/map/types';
 import { providerInfo } from '@/lib/refine/catalog';
@@ -28,7 +29,7 @@ export async function POST(request: Request) {
   const denied = await checkBoundAccount(request);
   if (denied) return denied;
   try {
-    const body = BodySchema.safeParse(await request.json().catch(() => null));
+    const body = BodySchema.safeParse(await requestJson(request, 1024 * 1024).catch(() => null));
     if (!body.success || !isMapDoc(body.data.doc)) throw new RefineError('invalid_request', 'The request was malformed.');
     const { provider, apiKey, task, cardId, input } = body.data;
     const info = providerInfo(provider);

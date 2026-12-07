@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { fail, requireUser } from '@/lib/sync/server/http';
+import { requestJson } from '@/lib/server/request-body';
+import { bodyFailure, fail, requireUser } from '@/lib/sync/server/http';
 import { restoreSnapshot } from '@/lib/sync/server/store';
 
 const BodySchema = z.object({ seq: z.number().int().min(1) });
@@ -8,7 +9,13 @@ const BodySchema = z.object({ seq: z.number().int().min(1) });
 export async function POST(request: Request) {
   const user = await requireUser(request);
   if ('denied' in user) return user.denied;
-  const body = BodySchema.safeParse(await request.json().catch(() => null));
+  let input: unknown;
+  try {
+    input = await requestJson(request, 4096);
+  } catch (error) {
+    return bodyFailure(error);
+  }
+  const body = BodySchema.safeParse(input);
   if (!body.success) return fail('invalid_request', 'Say which version to restore.', 400);
   const result = await restoreSnapshot(user.userId, body.data.seq);
   if (!result?.ok) return fail('not_found', 'That version couldn’t be restored.', 404);

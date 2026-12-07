@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { requestJson } from '@/lib/server/request-body';
 import { RefineError } from '@/lib/refine/errors';
 import { verifyCredentials } from '@/lib/refine/server/run';
 import { checkBoundAccount } from '@/lib/sync/server/http';
@@ -16,7 +17,7 @@ export async function POST(request: Request) {
   const denied = await checkBoundAccount(request);
   if (denied) return denied;
   try {
-    const body = BodySchema.safeParse(await request.json().catch(() => null));
+    const body = BodySchema.safeParse(await requestJson(request, 8192).catch(() => null));
     if (!body.success) throw new RefineError('invalid_request', 'The request was malformed.');
     await verifyCredentials(body.data.provider, body.data.apiKey);
     return Response.json({ ok: true });

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { requestJson } from '@/lib/server/request-body';
 import { providerInfo } from '@/lib/refine/catalog';
 import { RefineError } from '@/lib/refine/errors';
 import { MAX_PAST_REVIEWS, PastReviewSchema } from '@/lib/refine/schema';
@@ -24,7 +25,7 @@ export async function POST(request: Request) {
   const denied = await checkBoundAccount(request);
   if (denied) return denied;
   try {
-    const body = BodySchema.safeParse(await request.json().catch(() => null));
+    const body = BodySchema.safeParse(await requestJson(request, 1024 * 1024).catch(() => null));
     if (!body.success || !isMapDoc(body.data.doc) || !providerInfo(body.data.provider)) {
       throw new RefineError('invalid_request', 'The request was malformed.');
     }
