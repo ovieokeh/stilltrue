@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Dialog, dialogStyles } from '@/components/ui/Dialog';
 import { LinkedCardsIcon } from '@/components/ui/icons';
 import { authClient, passkeysSupported } from '@/lib/auth/client';
+import { forgetPendingCode, pendingCode, rememberPendingCode } from '@/lib/auth/pending';
 import { MAX_COACH_NOTES } from '@/lib/map/storage';
 import type { SyncApi } from '@/lib/sync/useSync';
 import styles from './AccountDialog.module.css';
@@ -55,8 +56,9 @@ export function SignIn({
   title?: string;
   subtitle?: string;
 }) {
-  const [email, setEmail] = useState('');
-  const [sentTo, setSentTo] = useState<string | null>(null);
+  // A code sent before the page reloaded (e.g. after switching apps to copy it) picks up at the code step.
+  const [sentTo, setSentTo] = useState<string | null>(() => (typeof window === 'undefined' ? null : pendingCode()));
+  const [email, setEmail] = useState(sentTo ?? '');
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -72,6 +74,7 @@ export function SignIn({
     else {
       setSentTo(email.trim());
       setCode('');
+      rememberPendingCode(email.trim());
     }
   };
 
@@ -83,12 +86,14 @@ export function SignIn({
     setBusy(false);
     // On success the session changes and the dialog shows the account instead.
     if (failure) setError(failure.message ?? 'That code didn’t work. Check it, or send a new one.');
+    else forgetPendingCode();
   };
 
   const usePasskey = async () => {
     setError(null);
     const result = await authClient.signIn.passkey();
     if (result?.error) setError(result.error.message ?? 'That passkey didn’t work.');
+    else forgetPendingCode();
   };
 
   const errorLine = error ? (
@@ -108,7 +113,11 @@ export function SignIn({
         onClose={onClose}
         footer={
           <>
-            <button type="button" className={dialogStyles.quiet} onClick={() => setSentTo(null)}>
+            <button type="button" className={dialogStyles.quiet} onClick={() => {
+                forgetPendingCode();
+                setSentTo(null);
+              }}
+            >
               Use another email
             </button>
             <span className={dialogStyles.grow} />

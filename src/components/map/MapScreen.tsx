@@ -18,6 +18,7 @@ import { downloadMap } from '@/lib/map/download';
 import { keepStorage, lastBackup, needsBackup } from '@/lib/map/safekeeping';
 import { useSync } from '@/lib/sync/useSync';
 import { AccountDialog } from '@/components/sync/AccountDialog';
+import { pendingCode } from '@/lib/auth/pending';
 import { HistoryView } from '@/components/sync/HistoryView';
 import { boardMetrics, fitAllMetrics, fitsAllLanes, lineage, PHONE_MAX_WIDTH, windowStartFor } from '@/lib/map/geometry';
 import type { HistoryMeta } from '@/lib/map/history';
@@ -113,6 +114,10 @@ export function MapScreen() {
   useEffect(() => {
     if (sync.conflict) setConnectOpen(true);
   }, [sync.conflict]);
+  // A sign-in code was sent and the page reloaded (switching apps to copy it can do that): reopen the sheet.
+  useEffect(() => {
+    if (!sync.user && pendingCode()) setConnectOpen(true);
+  }, [sync.user]);
   const syncHint =
     sync.status === 'off' ? '' : sync.status === 'conflict' ? 'Needs a choice' : sync.status === 'error' ? 'Not synced' : 'Synced';
 
