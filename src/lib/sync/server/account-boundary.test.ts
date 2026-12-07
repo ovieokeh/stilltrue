@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -10,6 +9,7 @@ import { POST as verifyAi } from '@/app/api/refine/verify/route';
 import { GET as fetchMap, PUT as updateMap } from '@/app/api/sync/route';
 import { EXPECTED_ACCOUNT } from '@/lib/auth/account';
 import { getAuth } from '@/lib/auth/server';
+import { codeHash } from '@/lib/auth/verification';
 import { createBlankMap } from '@/lib/map/seed';
 import { closeDb } from '@/lib/server/db';
 
@@ -42,7 +42,7 @@ async function signIn(email: string) {
   const code = '148263';
   await (await auth.$context).internalAdapter.createVerificationValue({
     identifier: `sign-in-otp-${email}`,
-    value: createHash('sha256').update(code).digest('base64url') + ':0',
+    value: codeHash(process.env.BETTER_AUTH_SECRET!, code) + ':0',
     expiresAt: new Date(Date.now() + 60_000),
   });
   const response = await authPost(request('/api/auth/sign-in/email-otp', { method: 'POST', body: { email, otp: code } }));

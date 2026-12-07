@@ -8,6 +8,7 @@ import { nextCookies } from 'better-auth/next-js';
 import { emailOTP, jwt } from 'better-auth/plugins';
 import { getDb } from '@/lib/server/db';
 import { mailConfigured, sendMail } from '@/lib/server/mail';
+import { codeHash, pruneVerification } from './verification';
 
 /**
  * Accounts, with Better Auth: sign in with a 6-digit code sent by email, then optionally with a passkey.
@@ -26,6 +27,8 @@ export const mcpResource = () => `${siteUrl().origin}/api/mcp`;
 
 function buildAuth() {
   const base = siteUrl();
+  // Keys the stored sign-in codes. Production requires BETTER_AUTH_SECRET; development can use any value.
+  const secret = process.env.BETTER_AUTH_SECRET || (process.env.NODE_ENV !== 'production' ? 'stilltrue-development-only' : '');
   return betterAuth({
     appName: 'StillTrue',
     baseURL: base.origin,
@@ -38,7 +41,7 @@ function buildAuth() {
       emailOTP({
         expiresIn: CODE_MINUTES * 60,
         allowedAttempts: 5,
-        storeOTP: 'hashed',
+        storeOTP: { hash: async (otp) => codeHash(secret, otp) },
         sendVerificationOTP: async ({ email, otp }) => {
           if (!mailConfigured()) {
             // Local development without mail: print the code instead.
@@ -88,7 +91,9 @@ let ready: Promise<void> | null = null;
  */
 export async function getAuth() {
   auth ??= buildAuth();
-  ready ??= getMigrations(auth.options).then(({ runMigrations }) => runMigrations());
+  ready ??= getMigrations(auth.options)
+    .then(({ runMigrations }) => runMigrations())
+    .then(() => pruneVerification(getDb()));
   await ready;
   return auth;
 }
